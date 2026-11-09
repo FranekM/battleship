@@ -57,7 +57,7 @@ void BasicASCII::drawTitledBox(int x, int y, int w, int h, string title) {
 void BasicASCII::fillMatrix(int x, int y, Matrix m) {
     for (int r = 0; r < m.getRows(); ++r)
         for (int c = 0; c < m.getCols(); ++c)
-            cout << MOV(x + r, y + c)
+            cout << MOV(x + c, y + r)
                 << COL(m.get(r, c).getFgColor())
                 << COL(m.get(r, c).getBgColor())
                 << m.get(r, c).getSign();
@@ -68,7 +68,7 @@ void BasicASCII::fillRect(int x, int y, int w, int h) {
     cout << MOV(x, y);
     for (int c = 0; c < w; ++c)
         for (int r = 0; r < h; ++r)
-            cout << MOV(x+r, y+c) << sign;
+            cout << MOV(x+c, y+r) << sign;
 }
 
 void BasicASCII::drawText(int x, int y, string text) {

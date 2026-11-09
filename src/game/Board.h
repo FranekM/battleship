@@ -26,10 +26,15 @@ class Board : public Drawable {
 
         vector<Ship *> getShips();
         int getRows();
-        int getCols();
+        int getCols();   // logical cells; each cell is drawn two characters wide
 
     private:
+        struct Shot {
+            int x, y, result;
+        };
+
         vector<Ship *> ships;
+        vector<Shot> shots;
         int rows;
         int cols;
 

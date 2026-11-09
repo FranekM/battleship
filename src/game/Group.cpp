@@ -30,7 +30,7 @@ void Group::draw(GraphicsContext *gc) {
         Board * board = p.second;
         if (board->getX() > max_x) {
             max_x = board->getX();
-            max_x_cols = board->getCols();
+            max_x_cols = board->getCols() * 2;
         }
 
         if (board -> getX() < min_x) {

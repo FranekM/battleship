@@ -1,8 +1,8 @@
-# C++ Battleship CLI
+# C++ terminal Battleship
 
 A battleship-style game for the terminal, written in C++14. Each player has three boards: **AIR**, **SEA** and **UNDER**. The game draws them with ANSI escape codes and Unicode box-drawing characters, and reads each fleet's ship positions from a plain-text config file.
 
-> Early stage: you can load fleets, display them, fire shots and save positions. Turns, an opponent and a win condition are not implemented yet (see [Known issues](#known-issues)).
+> Early stage: you can load fleets, fire shots at the hidden opponent fleet and save positions. Turns, an opponent that fires back and a win condition are not implemented yet.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ Type these at the `cmd:` prompt:
 
 | Command | Action |
 |---------|--------|
-| `fire`  | Fire at the opponent. You are asked for a board (`AIR`, `SEA` or `UNDER`, upper case), a row letter (`A`–`J`) and a column number (`1`–`10`). Confirm the result with `q`. |
+| `fire`  | Fire at the opponent. You are asked for a board (`AIR`, `SEA` or `UNDER`), a row letter (`A`–`J`) and a column number (`1`–`10`). Hits are marked in red on the opponent's board and misses with a light shade. Confirm the result with `q`. |
 | `out`   | Save both fleets. You are asked for a filename for each player. |
 | `err`   | Show the error screen with a message you type in. |
 | `q`     | Quit. |
@@ -48,7 +48,7 @@ AIR:
 jet 1 1 2 HOR
 SEA:
 carrier 1 1 5 HOR
-destroyer 3 8 4 VER
+destroyer 3 6 4 VER
 UNDER:
 sub 6 6 3 VER
 ```
@@ -57,7 +57,7 @@ Each line has the form `name x y size direction`:
 
 - `x` is the column (1–10) and `y` is the row (1–10, shown as A–J).
 - `size` is the ship's length in cells.
-- `direction` is `HOR` or `VER`.
+- `direction` is `HOR` (the ship extends right from its starting cell) or `VER` (it extends down).
 
 The game checks every ship against its board's bounds at startup. If one doesn't fit, it shows an error screen and exits.
 
@@ -69,14 +69,6 @@ src/render/   terminal rendering: BasicASCII, Drawable, Matrix, Pixel
 src/main.cpp  game loop and commands
 data/         default fleet configs
 ```
-
-## Known issues
-
-- `fire` gives wrong results. Empty cells below a ship's starting cell count as hits, and cells along a ship other than the first count as misses.
-- `HOR` ships are drawn vertically and `VER` ships horizontally.
-- Validation allows columns up to 20, so a ship can be drawn outside its board.
-- Typing a board name that doesn't exist (for example lower-case `sea`) crashes the game.
-- The opponent's ships are visible.
 
 ## License
 

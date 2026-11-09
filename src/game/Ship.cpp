@@ -49,6 +49,13 @@ int Ship::getBoardY() {
 }
 
 
+// HOR ships extend right along x (columns), VER ships extend down along y (rows).
+bool Ship::occupies(int x, int y) {
+    if (this->dir == HOR)
+        return y == getY() && x >= getX() && x < getX() + this->size;
+    return x == getX() && y >= getY() && y < getY() + this->size;
+}
+
 void Ship::draw(GraphicsContext *gc) {
     BasicASCII *b = dynamic_cast<BasicASCII *>(gc);
 
@@ -76,12 +83,13 @@ istream &operator>>(istream &i, Ship *&ship) {
     int x, y, size, dir;
     i >> name >> x >> y >> size >> d;
 
+    // Each board cell is two characters wide.
     if (d == "HOR") {
         dir = HOR;
-        ship->matrix = Matrix(2, size, Pixel(RECT, FG_GREEN, BG_BLACK));
+        ship->matrix = Matrix(1, size * 2, Pixel(RECT, FG_GREEN, BG_BLACK));
     } else {
         dir = VER;
-        ship->matrix = Matrix(size * 2, 1, Pixel(RECT, FG_GREEN, BG_BLACK));
+        ship->matrix = Matrix(size, 2, Pixel(RECT, FG_GREEN, BG_BLACK));
     }
 
     ship->setName(name);

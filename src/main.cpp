@@ -4,6 +4,8 @@
 #include <fstream>
 #include <vector>
 #include <map>
+#include <algorithm>
+#include <cctype>
 
 #include "render/BasicASCII.h"
 #include "game/Group.h"
@@ -17,7 +19,7 @@ void readConfig(string filename, vector<Ship *> &air, vector<Ship *> &sea, vecto
 void writeConfig(string filename, vector<Ship *> &air, vector<Ship *> &sea, vector<Ship *> &und);
 void verifyGroup(Group *group);
 
-void coords(string sx, string sy, int &x, int &y);
+bool coords(string sx, string sy, int &x, int &y);
 
 void input(string prompt, string &data);
 void errorScreen(string info);
@@ -36,9 +38,9 @@ int main() {
     vector<Ship *> player1_und_ships = {};
     readConfig("player1.txt", player1_air_ships, player1_sea_ships, player1_und_ships);
     map<string, Board*> player1_boards = {
-            {"AIR", new Board("AIR", 5, 25, 10, 20, player1_air_ships)},
-            {"SEA", new Board("SEA", 32, 25, 10, 20, player1_sea_ships)},
-            {"UNDER", new Board("UNDER", 59, 25, 10, 20, player1_und_ships)}
+            {"AIR", new Board("AIR", 5, 25, 10, 10, player1_air_ships)},
+            {"SEA", new Board("SEA", 32, 25, 10, 10, player1_sea_ships)},
+            {"UNDER", new Board("UNDER", 59, 25, 10, 10, player1_und_ships)}
     };
     player1 = new Group("PLAYER", 1, 20, player1_boards);
 
@@ -47,9 +49,9 @@ int main() {
     vector<Ship *> player2_und_ships = {};
     readConfig("player2.txt", player2_air_ships, player2_sea_ships, player2_und_ships);
     map<string, Board*> player2_boards = {
-            {"AIR", new Board("AIR", 5, 5, 10, 20, player2_air_ships)},
-            {"SEA", new Board("SEA", 32, 5, 10, 20, player2_sea_ships)},
-            {"UNDER", new Board("UNDER", 59, 5, 10, 20, player2_und_ships)}
+            {"AIR", new Board("AIR", 5, 5, 10, 10, player2_air_ships)},
+            {"SEA", new Board("SEA", 32, 5, 10, 10, player2_sea_ships)},
+            {"UNDER", new Board("UNDER", 59, 5, 10, 10, player2_und_ships)}
     };
     player2 = new Group("OPPONENT", 1, 1, player2_boards);
 
@@ -90,18 +92,23 @@ int main() {
             input("x: ", sx);
 
             string ok;
-            int x, y, res;
-            coords(sx, sy, x, y);
-            res = player2->getBoards()[board]->fire(x, y);
-            if (res == HIT) {
-                ostringstream oss;
-                oss << "HIT: " << x << " " << y;
-                basics->drawText(1, 44, oss.str());
-            } else if (res == MISSED) {
-                ostringstream oss;
-                oss << "MISSED: " << x << " " << y;
-                basics->drawText(1, 44, oss.str());
+            int x, y;
+            transform(board.begin(), board.end(), board.begin(), ::toupper);
+            map<string, Board *> boards = player2->getBoards();
+            auto target = boards.find(board);
+
+            ostringstream oss;
+            if (target == boards.end()) {
+                oss << "unknown board: " << board << " (use AIR, SEA or UNDER)";
+            } else if (!coords(sx, sy, x, y)
+                       || x > target->second->getCols() || y > target->second->getRows()) {
+                oss << "invalid coordinates: " << sy << " " << sx;
+            } else {
+                int res = target->second->fire(x, y);
+                redrawAll();
+                oss << (res == HIT ? "HIT: " : "MISSED: ") << sy << " " << x;
             }
+            basics->drawText(1, 44, oss.str());
             do {
                 basics->moveTo(1, 45);
                 basics->drawText(1, 45, "q = OK: ");
@@ -164,11 +171,18 @@ void writeConfig(string filename, vector<Ship *> &air, vector<Ship *> &sea, vect
     }
 }
 
-void coords(string sx, string sy, int &x, int &y) {
-    char c = sy[0];
-    y = c - 64;
+// Row letter (A, B, ...) -> y, column number -> x, both 1-based.
+// Returns false if either part is malformed; the caller checks the upper bounds.
+bool coords(string sx, string sy, int &x, int &y) {
+    if (sy.size() != 1 || !isalpha(static_cast<unsigned char>(sy[0])))
+        return false;
+    y = toupper(static_cast<unsigned char>(sy[0])) - 'A' + 1;
+
     istringstream iss(sx);
-    iss >> x;
+    char extra;
+    if (!(iss >> x) || iss >> extra)
+        return false;
+    return x >= 1;
 }
 
 void verifyGroup(Group *group) {
@@ -191,12 +205,12 @@ void verifyGroup(Group *group) {
                 oss << "ship " << ship->getName() << " starts beyond board";
                 throw (oss.str());
             }
-            if (ship->getDir() == VER && ship->getX() + ship->getSize() > board->getCols()) {
+            if (ship->getDir() == HOR && ship->getX() + ship->getSize() - 1 > board->getCols()) {
                 ostringstream oss;
                 oss << "ship " << ship->getName() << " ends beyond board";
                 throw (oss.str());
             }
-            if (ship->getDir() == HOR && ship->getY() + ship->getSize() > board->getRows()) {
+            if (ship->getDir() == VER && ship->getY() + ship->getSize() - 1 > board->getRows()) {
                 ostringstream oss;
                 oss << "ship " << ship->getName() << " ends beyond board";
                 throw (oss.str());
@@ -242,14 +256,10 @@ void redrawAll() {
         }
     }
 
+    // Opponent ships stay hidden; only shot markers are shown on their boards.
     player2->draw(basics);
     for (auto &p : player2->getBoards()) {
-        Board *board = p.second;
-        board->draw(basics);
-        for (Ship *&ship : board->getShips()) {
-            ship->setBoardXY(board->getX(), board->getY());
-            ship->draw(basics);
-        }
+        p.second->draw(basics);
     }
 
     basics->drawText(1, 47, "out - save positions");

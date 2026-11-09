@@ -26,6 +26,8 @@ class Ship : public Drawable {
         int getBoardX();
         int getBoardY();
 
+        bool occupies(int x, int y);
+
         friend ostream &operator<<(ostream &s, Ship *&ship);
         friend istream &operator>>(istream &i, Ship *&ship);
 
