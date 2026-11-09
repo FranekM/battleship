@@ -6,8 +6,8 @@ A battleship-style game for the terminal, written in C++14. Each player has thre
 
 ## Requirements
 
-- A C++14 compiler (g++ or clang++)
-- CMake 3.12 or newer
+- A C++17 compiler (g++ or clang++)
+- CMake 3.14 or newer
 - A terminal with ANSI colour and UTF-8 support, at least 90×50 characters
 
 ## Build
@@ -18,6 +18,14 @@ cmake --build build
 ```
 
 The build copies the fleet configs from `data/` next to the binary.
+
+## Tests
+
+The unit tests use [Catch2](https://github.com/catchorg/Catch2), which CMake downloads the first time you configure. Add `-DBATTLESHIP_BUILD_TESTS=OFF` to the first `cmake` command to build without them.
+
+```sh
+ctest --test-dir build
+```
 
 ## Run
 
@@ -64,9 +72,11 @@ The game checks every ship against its board's bounds at startup. If one doesn't
 ## Project layout
 
 ```
-src/game/     Board, Ship, Group (player)
-src/render/   terminal rendering: BasicASCII, Drawable, Matrix, Pixel
-src/main.cpp  game loop and commands
+src/game/     game rules and state: Ship, Board, Player, FleetValidator
+src/io/       loading and saving fleet config files
+src/render/   terminal drawing: Screen, Views, Layout
+src/app/      Game: the command loop and commands
+tests/        unit tests (Catch2)
 data/         default fleet configs
 ```
 

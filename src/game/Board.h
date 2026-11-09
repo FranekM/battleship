@@ -1,43 +1,33 @@
-#ifndef BOARD_H
-#define BOARD_H
+#pragma once
 
-#include <string>
 #include <vector>
-#include "render/Drawable.h"
+
 #include "game/Ship.h"
-#include "render/GraphicsContext.h"
+#include "game/Types.h"
 
-using namespace std;
+// One rows x cols grid (AIR, SEA or UNDER) with its ships and the shots fired at it.
+class Board {
+public:
+    struct Shot {
+        Cell cell;
+        ShotResult result;
+    };
 
-#define MISSED 0
-#define HIT 1
-#define SUNK 2
+    Board(int rows, int cols, std::vector<Ship> ships);
 
+    int rows() const { return rows_; }
+    int cols() const { return cols_; }
+    const std::vector<Ship> &ships() const { return ships_; }
+    const std::vector<Shot> &shots() const { return shots_; }
 
-class Board : public Drawable {
+    bool contains(Cell cell) const;
 
-    public:
-        Board(string name, int x, int y, int rows, int cols, vector<Ship *> &ships);
-        virtual ~Board() = default;
+    // Records the shot and reports whether it hit a ship.
+    ShotResult fire(Cell cell);
 
-        void draw(GraphicsContext *gc) override;
-
-        int fire(int x, int y);
-
-        vector<Ship *> getShips();
-        int getRows();
-        int getCols();   // logical cells; each cell is drawn two characters wide
-
-    private:
-        struct Shot {
-            int x, y, result;
-        };
-
-        vector<Ship *> ships;
-        vector<Shot> shots;
-        int rows;
-        int cols;
-
+private:
+    int rows_;
+    int cols_;
+    std::vector<Ship> ships_;
+    std::vector<Shot> shots_;
 };
-
-#endif // BOARD_H
