@@ -18,6 +18,12 @@ add_library(battleship_core STATIC
         src/game/Player.cpp
         src/game/Fleet.cpp
         src/game/FleetValidator.cpp
+        src/game/Match.cpp
+        src/game/TrackingGrid.cpp
+        src/ai/ShotStrategy.cpp
+        src/ai/RandomStrategy.cpp
+        src/ai/HuntTargetStrategy.cpp
+        src/ai/ProbabilityStrategy.cpp
         src/io/FleetConfig.cpp
         src/app/Options.cpp
         src/app/Command.cpp

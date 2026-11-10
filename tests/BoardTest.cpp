@@ -59,6 +59,28 @@ TEST_CASE("addShip makes the ship hittable") {
     CHECK(board.fire({2, 4}) == ShotResult::Hit);
 }
 
+TEST_CASE("a ship is sunk once every one of its cells is hit") {
+    Board board = seaBoard();   // boat at (1, 1..2), cruiser at (2..4, 9)
+    const Ship &boat = board.ships()[0];
+
+    CHECK(board.shipAt({1, 2}) == &boat);
+    CHECK(board.shipAt({5, 5}) == nullptr);
+
+    board.fire({1, 1});
+    CHECK(board.alreadyShot({1, 1}));
+    CHECK_FALSE(board.alreadyShot({1, 2}));
+    CHECK_FALSE(board.isSunk(boat));
+
+    board.fire({1, 2});
+    CHECK(board.isSunk(boat));
+    CHECK_FALSE(board.allSunk());
+
+    board.fire({2, 9});
+    board.fire({3, 9});
+    board.fire({4, 9});
+    CHECK(board.allSunk());
+}
+
 TEST_CASE("fire records every shot in order") {
     Board board = seaBoard();
     board.fire({1, 1});

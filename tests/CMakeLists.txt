@@ -15,6 +15,9 @@ add_executable(battleship_tests
         FleetTest.cpp
         OptionsTest.cpp
         CommandTest.cpp
+        MatchTest.cpp
+        TrackingGridTest.cpp
+        StrategyTest.cpp
         )
 target_link_libraries(battleship_tests PRIVATE battleship_core Catch2::Catch2WithMain)
 target_compile_options(battleship_tests PRIVATE ${BATTLESHIP_WARNINGS})

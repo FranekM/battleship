@@ -50,6 +50,14 @@ TEST_CASE("overlaps detects shared cells only") {
     CHECK_FALSE(horizontal.overlaps({"v2", {4, 1}, 4, Direction::Vertical}));
 }
 
+TEST_CASE("cells lists every cell from the origin along the direction") {
+    Ship horizontal{"h", {2, 3}, 3, Direction::Horizontal};
+    CHECK(horizontal.cells() == std::vector<Cell>{{2, 3}, {3, 3}, {4, 3}});
+
+    Ship vertical{"v", {7, 1}, 2, Direction::Vertical};
+    CHECK(vertical.cells() == std::vector<Cell>{{7, 1}, {7, 2}});
+}
+
 TEST_CASE("a one-cell ship occupies only its origin") {
     Ship ship{"dinghy", {5, 5}, 1, Direction::Vertical};
 

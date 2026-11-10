@@ -75,6 +75,15 @@ int FleetSpec::count(ShipType type) const {
     return 0;
 }
 
+std::vector<int> FleetSpec::lengths() const {
+    std::vector<int> result;
+    for (ShipType type : kPlacementOrder) {
+        for (int i = 0; i < count(type); ++i)
+            result.push_back(shipLength(type));
+    }
+    return result;
+}
+
 void placeFleet(Board &board, const FleetSpec &fleet, std::mt19937 &rng) {
     for (int attempt = 0; attempt < kMaxAttempts; ++attempt) {
         Board candidate(board.rows(), board.cols());

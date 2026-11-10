@@ -4,6 +4,9 @@
 struct Cell {
     int x = 0;
     int y = 0;
+
+    bool operator==(const Cell &other) const { return x == other.x && y == other.y; }
+    bool operator!=(const Cell &other) const { return !(*this == other); }
 };
 
 // Horizontal ships extend right along x, vertical ships extend down along y.

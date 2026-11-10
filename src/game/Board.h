@@ -29,8 +29,14 @@ public:
     // Adds the ship without checking; use canPlace first.
     void addShip(Ship ship);
 
-    // Records the shot and reports whether it hit a ship.
+    // Records the shot and reports whether it hit a ship. Doesn't reject repeats;
+    // Match does that.
     ShotResult fire(Cell cell);
+
+    bool alreadyShot(Cell cell) const;
+    const Ship *shipAt(Cell cell) const;        // nullptr for open water
+    bool isSunk(const Ship &ship) const;        // every cell of the ship has been hit
+    bool allSunk() const;                       // true for a board with no ships
 
 private:
     int rows_;

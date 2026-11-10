@@ -1,8 +1,8 @@
 # C++ terminal Battleship
 
-A battleship-style game for the terminal, written in C++17. Each player has one board, sized for each game from the command line. Both fleets are placed at random, and the game draws the boards with ANSI escape codes and Unicode box-drawing characters.
+A battleship-style game for the terminal, written in C++17. You play against a computer opponent at one of three levels. Each player has one board, sized for each game from the command line. Both fleets are placed at random, and the game draws the boards with ANSI escape codes and Unicode box-drawing characters.
 
-> Early stage: you can fire shots at the hidden opponent fleet. Turns, an opponent that fires back and a win condition are not implemented yet.
+> Planned next: playing against friends over the internet.
 
 ## Requirements
 
@@ -31,15 +31,19 @@ ctest --test-dir build
 ./build/battleship                          # 10x10 board, default fleet
 ./build/battleship 12 8                     # 12 rows x 8 columns
 ./build/battleship 15 15 --boats 3 --carriers 2
-./build/battleship --seed 42                # the same ship positions every time
+./build/battleship --ai hard                # a tougher opponent
+./build/battleship --seed 42                # the same game every time
 ```
 
-The opponent's board is on the left, with its ships hidden. Your board is on the right.
+The opponent's board is on the left, with its ships hidden. Your board is on the right. You fire first, then you and the opponent take turns, one shot each. The status line above the prompt shows both shots of the last round, including any ship sunk. Sink the whole enemy fleet to win. When the game ends, the opponent's remaining ships are revealed.
+
+Colours: your ships are green, hits red, misses a light cyan shade, and sunk ships magenta.
 
 ### Command-line options
 
 ```
-battleship [ROWS COLS] [--boats N] [--subs N] [--cruisers N] [--carriers N] [--seed N] [--help]
+battleship [ROWS COLS] [--boats N] [--subs N] [--cruisers N] [--carriers N]
+           [--ai easy|normal|hard] [--seed N] [--help]
 ```
 
 | Option | Meaning | Default |
@@ -49,7 +53,8 @@ battleship [ROWS COLS] [--boats N] [--subs N] [--cruisers N] [--carriers N] [--s
 | `--subs N` | Submarines, length 3 | 1 |
 | `--cruisers N` | Cruisers, length 4 | 1 |
 | `--carriers N` | Carriers, length 5 | 1 |
-| `--seed N` | Seed for the random placement, to replay the same game | random |
+| `--ai LEVEL` | Opponent: `easy` (random shots), `normal` (hunts, then targets around hits), `hard` (works out where ships are most likely to be) | `normal` |
+| `--seed N` | Seed for ship placement and the opponent's shots, to replay the same game | random |
 
 Both players get the same fleet. Ships are placed at random, horizontally or vertically, and never overlap. If the fleet can't fit on the board (for example `5 5 --carriers 9`), the game says so and exits.
 
@@ -59,7 +64,7 @@ Type these at the `cmd:` prompt and press Enter:
 
 | Input | Action |
 |-------|--------|
-| a cell, e.g. `B7` or `e10` | Fire at that cell of the opponent's board: row letter, then column number, in either case. The result appears above the prompt, and the cell is marked in red for a hit or with a light shade for a miss. |
+| a cell, e.g. `B7` or `e10` | Fire at that cell of the opponent's board: row letter, then column number, in either case. The opponent fires back straight after. |
 | `/exit` (or `/quit`, `/q`) | Quit. |
 
 Every command other than a shot starts with `/`.
@@ -67,10 +72,12 @@ Every command other than a shot starts with `/`.
 ## Project layout
 
 ```
-src/game/     game rules and state: Ship, Board, Player, Fleet (random placement), FleetValidator
+src/game/     game rules and state: Ship, Board, Player, Match (turns, sinking, winner),
+              TrackingGrid (what you know of the opponent), Fleet (random placement), FleetValidator
+src/ai/       computer opponents: easy, normal and hard shot strategies
 src/io/       loading and saving fleet files (kept for manual placement, not used yet)
 src/render/   terminal drawing: Screen, Views, Layout
-src/app/      Game (command loop and commands) and Options (command-line parsing)
+src/app/      Game (the match loop), Command (prompt parsing), Options (command-line parsing)
 tests/        unit tests (Catch2)
 ```
 

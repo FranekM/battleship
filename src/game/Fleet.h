@@ -2,6 +2,7 @@
 
 #include <random>
 #include <string>
+#include <vector>
 
 #include "game/Board.h"
 
@@ -19,6 +20,9 @@ struct FleetSpec {
 
     int count(ShipType type) const;
     int total() const { return boats + subs + cruisers + carriers; }
+
+    // Every ship's length, longest first, e.g. {5, 4, 3, 2, 2}.
+    std::vector<int> lengths() const;
 };
 
 // Places the fleet at random on an empty board, with no ships overlapping.

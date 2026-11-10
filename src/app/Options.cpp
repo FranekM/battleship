@@ -63,6 +63,12 @@ GameOptions parseOptions(int argc, const char *const argv[]) {
 
         if (int *count = countFor(arg, options.fleet))
             *count = parseInRange(arg, value, 0, kMaxCount);
+        else if (arg == "--ai") {
+            std::optional<Difficulty> difficulty = parseDifficulty(value);
+            if (!difficulty)
+                throw std::invalid_argument("--ai must be easy, normal or hard, got '" + value + "'");
+            options.ai = *difficulty;
+        }
         else if (arg == "--seed")
             options.seed = static_cast<unsigned>(parseInRange(arg, value, 0, 2147483647L));
         else
@@ -84,12 +90,13 @@ GameOptions parseOptions(int argc, const char *const argv[]) {
 
 std::string usage() {
     return "usage: battleship [ROWS COLS] [--boats N] [--subs N] [--cruisers N] [--carriers N]\n"
-           "                  [--seed N] [--help]\n"
+           "                  [--ai easy|normal|hard] [--seed N] [--help]\n"
            "\n"
            "  ROWS COLS     board size, each 5-26 (default 10 10)\n"
            "  --boats N     boats, length 2 (default 2)\n"
            "  --subs N      submarines, length 3 (default 1)\n"
            "  --cruisers N  cruisers, length 4 (default 1)\n"
            "  --carriers N  carriers, length 5 (default 1)\n"
-           "  --seed N      seed for the random ship placement, to replay a game\n";
+           "  --ai LEVEL    opponent: easy, normal or hard (default normal)\n"
+           "  --seed N      seed for ship placement and the opponent's shots, to replay a game\n";
 }

@@ -47,6 +47,14 @@ TEST_CASE("size, counts, seed and help can be mixed in any order") {
     CHECK(options.help);
 }
 
+TEST_CASE("the ai option picks the opponent's level, normal by default") {
+    CHECK(parse({}).ai == Difficulty::Normal);
+    CHECK(parse({"--ai", "easy"}).ai == Difficulty::Easy);
+    CHECK(parse({"--ai", "hard"}).ai == Difficulty::Hard);
+    CHECK_THROWS_AS(parse({"--ai", "insane"}), std::invalid_argument);
+    CHECK_THROWS_AS(parse({"--ai"}), std::invalid_argument);
+}
+
 TEST_CASE("bad arguments are rejected") {
     CHECK_THROWS_AS(parse({"10"}), std::invalid_argument);                 // only ROWS
     CHECK_THROWS_AS(parse({"10", "10", "10"}), std::invalid_argument);     // extra number
