@@ -12,4 +12,5 @@ struct Ship {
 
     Cell lastCell() const;
     bool occupies(Cell cell) const;
+    bool overlaps(const Ship &other) const;
 };

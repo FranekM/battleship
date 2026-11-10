@@ -1,5 +1,6 @@
 #include "render/Screen.h"
 
+#include <algorithm>
 #include <iostream>
 
 namespace {
@@ -57,7 +58,8 @@ void Screen::drawTitledBox(int x, int y, int innerWidth, int innerHeight, const 
     drawText(x, bottom, glyph::BottomLeft);
     drawText(right, bottom, glyph::BottomRight);
 
-    std::string label = " " + title + " ";
-    int labelX = x + innerWidth / 2 - static_cast<int>(label.size()) / 2;
+    // Centred, but never over the corners: cut short if wider than the box.
+    std::string label = (" " + title + " ").substr(0, static_cast<size_t>(std::max(innerWidth, 0)));
+    int labelX = std::max(x + 1, x + innerWidth / 2 - static_cast<int>(label.size()) / 2);
     drawText(labelX, y, label);
 }

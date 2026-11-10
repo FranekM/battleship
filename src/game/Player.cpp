@@ -2,5 +2,5 @@
 
 #include <utility>
 
-Player::Player(std::string name, std::map<Layer, Board> boards)
-    : name_(std::move(name)), boards_(std::move(boards)) {}
+Player::Player(std::string name, Board board)
+    : name_(std::move(name)), board_(std::move(board)) {}

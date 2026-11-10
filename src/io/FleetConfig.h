@@ -1,33 +1,24 @@
 #pragma once
 
-#include <map>
 #include <string>
 #include <vector>
 
-#include "game/Player.h"
+#include "game/Board.h"
 #include "game/Ship.h"
-#include "game/Types.h"
 
-// Ships grouped by the board they belong to.
-using Fleet = std::map<Layer, std::vector<Ship>>;
-
-// Fleet config format:
+// Fleet files list one ship per line:
 //
-//   AIR:
 //   jet 1 1 2 HOR          <- name x y size HOR|VER
-//   SEA:
-//   ...
-//   UNDER:
-//   ...
+//   carrier 3 6 5 VER
 //
-// Ship lines before the first header belong to AIR. Blank lines are ignored,
-// and both LF and CRLF line endings are accepted.
+// Blank lines are ignored, and both LF and CRLF line endings are accepted.
+// Not used by the game yet (ships are placed at random); kept for manual placement.
 namespace fleet_config {
 
-// A missing file gives an empty fleet. A malformed line throws std::runtime_error.
-Fleet load(const std::string &path);
+// A missing file gives no ships. A malformed line throws std::runtime_error.
+std::vector<Ship> load(const std::string &path);
 
-// Returns false if the file can't be written.
-bool save(const std::string &path, const Player &player);
+// Writes the board's ships. Returns false if the file can't be written.
+bool save(const std::string &path, const Board &board);
 
 }  // namespace fleet_config

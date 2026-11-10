@@ -1,9 +1,5 @@
 #include "render/Views.h"
 
-#include "render/Layout.h"
-
-using layout::kCellWidth;
-
 namespace {
 
 // Screen position of the left character of a board cell.
@@ -30,8 +26,17 @@ void drawBoard(Screen &screen, const Board &board, const std::string &title,
         screen.drawText(origin.x, origin.y + row, std::string(1, static_cast<char>('A' + row - 1)));
 
     int numbersRow = origin.y + board.rows() + 2;
-    for (int col = 1; col <= board.cols(); ++col)
-        screen.drawText(cellToScreen(origin, {col, 0}).x, numbersRow, std::to_string(col));
+    bool vertical = columnNumberLines(board.cols()) == 2;
+    for (int col = 1; col <= board.cols(); ++col) {
+        int x = cellToScreen(origin, {col, 0}).x;
+        if (!vertical) {
+            screen.drawText(x, numbersRow, std::to_string(col));
+        } else {
+            if (col >= 10)
+                screen.drawText(x, numbersRow, std::to_string(col / 10));
+            screen.drawText(x, numbersRow + 1, std::to_string(col % 10));
+        }
+    }
 
     screen.drawTitledBox(origin.x + 2, origin.y, board.cols() * kCellWidth, board.rows(), title);
 
@@ -49,19 +54,4 @@ void drawBoard(Screen &screen, const Board &board, const std::string &title,
         for (const Ship &ship : board.ships())
             drawShip(screen, ship, origin);
     }
-}
-
-void drawPlayer(Screen &screen, const Player &player, int boardsY, bool showShips) {
-    // The player's frame leaves a 3-column margin left of the first board's row
-    // letters and right of the last board's frame, and spans from 2 rows above
-    // the boards to 2 rows below their column numbers.
-    int lastBoardRight = layout::boardX(Layer::Under) + 2 + layout::kBoardCols * kCellWidth + 1;
-    int left = layout::boardX(Layer::Air) - 3;
-    int right = lastBoardRight + 3;
-    int top = boardsY - 2;
-    int bottom = boardsY + layout::kBoardRows + 4;
-    screen.drawTitledBox(left, top, right - left - 1, bottom - top - 1, player.name());
-
-    for (const auto &[layer, board] : player.boards())
-        drawBoard(screen, board, toString(layer), {layout::boardX(layer), boardsY}, showShips);
 }

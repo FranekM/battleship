@@ -20,35 +20,19 @@ std::string readFile(const std::string &path) {
     return content.str();
 }
 
-Player playerFrom(const Fleet &fleet) {
-    std::map<Layer, Board> boards;
-    for (Layer layer : kAllLayers) {
-        auto it = fleet.find(layer);
-        boards.emplace(layer, Board(10, 10, it == fleet.end() ? std::vector<Ship>{} : it->second));
-    }
-    return Player("TEST", std::move(boards));
-}
-
 const std::string kConfig =
-    "AIR:\n"
     "jet 1 1 2 HOR\n"
-    "SEA:\n"
-    "carrier 1 1 5 HOR\n"
-    "destroyer 3 6 4 VER\n"
-    "UNDER:\n"
-    "sub 6 6 3 VER\n";
+    "carrier 1 3 5 HOR\n"
+    "destroyer 3 6 4 VER\n";
 
 }  // namespace
 
-TEST_CASE("load puts each ship on the board named by the header above it") {
+TEST_CASE("load reads one ship per line") {
     writeFile("fleet.txt", kConfig);
-    Fleet fleet = fleet_config::load("fleet.txt");
+    std::vector<Ship> ships = fleet_config::load("fleet.txt");
 
-    REQUIRE(fleet[Layer::Air].size() == 1);
-    REQUIRE(fleet[Layer::Sea].size() == 2);
-    REQUIRE(fleet[Layer::Under].size() == 1);
-
-    const Ship &destroyer = fleet[Layer::Sea][1];
+    REQUIRE(ships.size() == 3);
+    const Ship &destroyer = ships[2];
     CHECK(destroyer.name == "destroyer");
     CHECK(destroyer.origin.x == 3);
     CHECK(destroyer.origin.y == 6);
@@ -58,33 +42,32 @@ TEST_CASE("load puts each ship on the board named by the header above it") {
 
 TEST_CASE("save then load gives back the same file") {
     writeFile("fleet.txt", kConfig);
-    REQUIRE(fleet_config::save("saved.txt", playerFrom(fleet_config::load("fleet.txt"))));
+    Board board(10, 10, fleet_config::load("fleet.txt"));
+    REQUIRE(fleet_config::save("saved.txt", board));
     CHECK(readFile("saved.txt") == kConfig);
 }
 
 TEST_CASE("CRLF line endings and blank lines are accepted") {
-    writeFile("crlf.txt", "AIR:\r\njet 1 1 2 HOR\r\n\r\nSEA:\r\nboat 2 2 2 VER");
-    Fleet fleet = fleet_config::load("crlf.txt");
+    writeFile("crlf.txt", "jet 1 1 2 HOR\r\n\r\nboat 2 2 2 VER");
+    std::vector<Ship> ships = fleet_config::load("crlf.txt");
 
-    REQUIRE(fleet[Layer::Air].size() == 1);
-    REQUIRE(fleet[Layer::Sea].size() == 1);
-    CHECK(fleet[Layer::Air][0].direction == Direction::Horizontal);
-    CHECK(fleet[Layer::Sea][0].name == "boat");
+    REQUIRE(ships.size() == 2);
+    CHECK(ships[0].direction == Direction::Horizontal);
+    CHECK(ships[1].name == "boat");
 }
 
-TEST_CASE("ships before the first header belong to AIR") {
-    writeFile("noheader.txt", "jet 1 1 2 HOR\n");
-    CHECK(fleet_config::load("noheader.txt")[Layer::Air].size() == 1);
-}
-
-TEST_CASE("a missing file gives an empty fleet") {
+TEST_CASE("a missing file gives no ships") {
     CHECK(fleet_config::load("does-not-exist.txt").empty());
 }
 
-TEST_CASE("malformed ship lines are reported") {
-    writeFile("bad.txt", "SEA:\nboat 1 1 two HOR\n");
+TEST_CASE("malformed lines are reported") {
+    writeFile("bad.txt", "boat 1 1 two HOR\n");
     CHECK_THROWS_AS(fleet_config::load("bad.txt"), std::runtime_error);
 
-    writeFile("baddir.txt", "SEA:\nboat 1 1 2 DIAGONAL\n");
+    writeFile("baddir.txt", "boat 1 1 2 DIAGONAL\n");
     CHECK_THROWS_AS(fleet_config::load("baddir.txt"), std::runtime_error);
+
+    // The old multi-board section headers are no longer part of the format.
+    writeFile("header.txt", "SEA:\nboat 1 1 2 HOR\n");
+    CHECK_THROWS_AS(fleet_config::load("header.txt"), std::runtime_error);
 }

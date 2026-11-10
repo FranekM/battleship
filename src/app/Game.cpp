@@ -1,37 +1,25 @@
 #include "app/Game.h"
 
-#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <iostream>
-#include <map>
 #include <optional>
+#include <random>
 #include <sstream>
-#include <stdexcept>
 #include <utility>
 
-#include "game/FleetValidator.h"
-#include "io/FleetConfig.h"
-#include "render/Layout.h"
+#include "game/Fleet.h"
 #include "render/Views.h"
 
 namespace {
 
-Player loadPlayer(const std::string &name, const std::string &configPath) {
-    Fleet fleet = fleet_config::load(configPath);
-    std::map<Layer, Board> boards;
-    for (Layer layer : kAllLayers)
-        boards.emplace(layer, Board(layout::kBoardRows, layout::kBoardCols, fleet[layer]));
-    return Player(name, std::move(boards));
+Player makePlayer(const std::string &name, const GameOptions &options, std::mt19937 &rng) {
+    Board board(options.rows, options.cols);
+    placeFleet(board, options.fleet, rng);
+    return Player(name, std::move(board));
 }
 
-std::string toUpper(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(),
-                   [](unsigned char c) { return std::toupper(c); });
-    return s;
-}
-
-// Row letter ("A", "b", ...) and column number ("1".."10") -> Cell.
+// Row letter ("A", "b", ...) and column number ("1", "12", ...) -> Cell.
 // Only checks the format; the caller checks that the cell is on the board.
 std::optional<Cell> parseCell(const std::string &row, const std::string &col) {
     if (row.size() != 1 || !std::isalpha(static_cast<unsigned char>(row[0])))
@@ -49,24 +37,19 @@ std::optional<Cell> parseCell(const std::string &row, const std::string &col) {
 
 }  // namespace
 
-int Game::run() {
-    try {
-        player_ = loadPlayer("PLAYER", "player1.txt");
-        opponent_ = loadPlayer("OPPONENT", "player2.txt");
-        validatePlayer(player_);
-        validatePlayer(opponent_);
-    } catch (const std::exception &e) {
-        showErrorAndExit(e.what());
-    }
+Game::Game(const GameOptions &options)
+    : layout_(Layout::forBoard(options.rows, options.cols)),
+      rng_(options.seed ? *options.seed : std::random_device{}()),
+      player_(makePlayer("PLAYER", options, rng_)),
+      opponent_(makePlayer("OPPONENT", options, rng_)) {}
 
+int Game::run() {
     while (true) {
         std::string command = ask("cmd: ");
         if (command == "q")
             break;
         if (command == "fire")
             fireCommand();
-        else if (command == "out")
-            saveCommand();
         else if (command == "err")
             errorCommand();
     }
@@ -77,16 +60,15 @@ int Game::run() {
 
 void Game::redraw() {
     screen_.clear();
-    drawPlayer(screen_, player_, layout::kPlayerBoardsY, /*showShips=*/true);
-    drawPlayer(screen_, opponent_, layout::kOpponentBoardsY, /*showShips=*/false);
+    drawBoard(screen_, opponent_.board(), opponent_.name(), layout_.opponent, /*showShips=*/false);
+    drawBoard(screen_, player_.board(), player_.name(), layout_.player, /*showShips=*/true);
 
     const char *help[] = {
         "fire - shoot at the opponent",
-        "out - save positions",
         "err - show error screen",
         "q - quit the game",
     };
-    int row = layout::kHelpRow;
+    int row = layout_.helpRow;
     for (const char *line : help)
         screen_.drawText(1, row++, line);
 
@@ -95,7 +77,7 @@ void Game::redraw() {
 
 std::string Game::ask(const std::string &prompt) {
     redraw();
-    screen_.drawText(1, layout::kPromptRow, prompt);
+    screen_.drawText(1, layout_.promptRow, prompt);
     std::string answer;
     if (!(std::cin >> answer))
         return "q";
@@ -105,7 +87,7 @@ std::string Game::ask(const std::string &prompt) {
 void Game::waitForConfirm() {
     std::string answer;
     do {
-        screen_.drawText(1, layout::kPromptRow, "q = OK: ");
+        screen_.drawText(1, layout_.promptRow, "q = OK: ");
     } while (std::cin >> answer && answer != "q");
 }
 
@@ -126,37 +108,27 @@ void Game::showErrorAndExit(const std::string &message) {
 }
 
 void Game::fireCommand() {
-    std::string boardName = ask("board: ");
-    std::string row = ask("y: ");
-    std::string col = ask("x: ");
+    std::string row = ask("row: ");
+    std::string col = ask("column: ");
 
-    std::optional<Layer> layer = parseLayer(boardName);
+    Board &target = opponent_.board();
     std::optional<Cell> cell = parseCell(row, col);
 
     std::string message;
-    if (!layer) {
-        message = "unknown board: " + toUpper(boardName) + " (use AIR, SEA or UNDER)";
-    } else if (!cell || !opponent_.board(*layer).contains(*cell)) {
+    if (!cell || !target.contains(*cell)) {
         message = "invalid coordinates: " + row + " " + col;
     } else {
-        ShotResult result = opponent_.board(*layer).fire(*cell);
+        ShotResult result = target.fire(*cell);
         redraw();   // show the new shot marker
         message = (result == ShotResult::Hit ? "HIT: " : "MISSED: ") + row + " " + std::to_string(cell->x);
     }
 
-    screen_.drawText(1, layout::kStatusRow, message);
+    screen_.drawText(1, layout_.statusRow, message);
     waitForConfirm();
 }
 
-void Game::saveCommand() {
-    std::string playerFile = ask("filename for player 1: ");
-    std::string opponentFile = ask("filename for player 2: ");
-    fleet_config::save(playerFile, player_);
-    fleet_config::save(opponentFile, opponent_);
-}
-
 void Game::errorCommand() {
-    screen_.drawText(1, layout::kPromptRow, "error info: ");
+    screen_.drawText(1, layout_.promptRow, "error info: ");
     std::string info;
     std::cin.ignore();
     std::getline(std::cin, info);

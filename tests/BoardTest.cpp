@@ -37,6 +37,28 @@ TEST_CASE("fire hits every cell of a ship and nothing else") {
     CHECK(board.fire({5, 9}) == ShotResult::Miss);
 }
 
+TEST_CASE("canPlace rejects ships off the board or on top of others") {
+    Board board = seaBoard();   // boat at (1, 1..2), cruiser at (2..4, 9)
+
+    CHECK(board.canPlace({"ok", {6, 1}, 5, Direction::Vertical}));
+    CHECK(board.canPlace({"edge", {7, 10}, 4, Direction::Horizontal}));   // ends at column 10
+
+    CHECK_FALSE(board.canPlace({"past", {8, 10}, 4, Direction::Horizontal}));
+    CHECK_FALSE(board.canPlace({"below", {5, 8}, 4, Direction::Vertical}));
+    CHECK_FALSE(board.canPlace({"zero", {0, 1}, 2, Direction::Horizontal}));
+    CHECK_FALSE(board.canPlace({"onBoat", {1, 2}, 3, Direction::Horizontal}));
+    CHECK_FALSE(board.canPlace({"onCruiser", {3, 7}, 3, Direction::Vertical}));
+}
+
+TEST_CASE("addShip makes the ship hittable") {
+    Board board(6, 8);
+    CHECK(board.fire({2, 2}) == ShotResult::Miss);
+
+    board.addShip({"sub", {2, 2}, 3, Direction::Vertical});
+    CHECK(board.ships().size() == 1);
+    CHECK(board.fire({2, 4}) == ShotResult::Hit);
+}
+
 TEST_CASE("fire records every shot in order") {
     Board board = seaBoard();
     board.fire({1, 1});

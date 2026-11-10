@@ -1,9 +1,9 @@
 #pragma once
 
 #include "game/Board.h"
-#include "game/Player.h"
 
-// Each throws std::runtime_error naming the first ship that doesn't fit its board,
-// e.g. "ship carrier ends beyond board".
+// Throws std::runtime_error naming the first ship that doesn't fit the board or
+// overlaps another, e.g. "ship carrier1 ends beyond board".
+// Not used by the game yet: ships are placed at random by placeFleet (game/Fleet.h),
+// which only produces valid boards. Kept for manual placement.
 void validateBoard(const Board &board);
-void validatePlayer(const Player &player);

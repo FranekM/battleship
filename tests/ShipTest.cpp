@@ -32,6 +32,24 @@ TEST_CASE("a vertical ship extends down from its origin") {
     CHECK_FALSE(ship.occupies({9, 4}));   // right of the origin
 }
 
+TEST_CASE("overlaps detects shared cells only") {
+    Ship horizontal{"h", {3, 5}, 4, Direction::Horizontal};    // (3..6, 5)
+
+    // Crossing in the middle.
+    CHECK(horizontal.overlaps({"v", {4, 3}, 4, Direction::Vertical}));
+    // Sharing just the end cell.
+    CHECK(horizontal.overlaps({"v", {6, 5}, 2, Direction::Vertical}));
+    // Overlap is symmetric.
+    CHECK(Ship{"v", {4, 3}, 4, Direction::Vertical}.overlaps(horizontal));
+
+    // End to end with no gap, but no shared cell.
+    CHECK_FALSE(horizontal.overlaps({"h2", {7, 5}, 2, Direction::Horizontal}));
+    // Parallel on the next row.
+    CHECK_FALSE(horizontal.overlaps({"h3", {3, 6}, 4, Direction::Horizontal}));
+    // Vertical ship ending just above.
+    CHECK_FALSE(horizontal.overlaps({"v2", {4, 1}, 4, Direction::Vertical}));
+}
+
 TEST_CASE("a one-cell ship occupies only its origin") {
     Ship ship{"dinghy", {5, 5}, 1, Direction::Vertical};
 

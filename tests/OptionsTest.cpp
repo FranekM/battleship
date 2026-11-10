@@ -1,0 +1,62 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <stdexcept>
+#include <vector>
+
+#include "app/Options.h"
+
+namespace {
+
+GameOptions parse(std::vector<const char *> args) {
+    args.insert(args.begin(), "battleship");
+    return parseOptions(static_cast<int>(args.size()), args.data());
+}
+
+}  // namespace
+
+TEST_CASE("no arguments gives a 10x10 board and the default fleet") {
+    GameOptions options = parse({});
+    CHECK(options.rows == 10);
+    CHECK(options.cols == 10);
+    CHECK(options.fleet.total() == 5);
+    CHECK_FALSE(options.seed.has_value());
+    CHECK_FALSE(options.help);
+}
+
+TEST_CASE("ROWS COLS set the board size") {
+    GameOptions options = parse({"12", "8"});
+    CHECK(options.rows == 12);
+    CHECK(options.cols == 8);
+}
+
+TEST_CASE("count flags set the fleet and the rest keep their defaults") {
+    GameOptions options = parse({"--boats", "3", "--carriers", "0"});
+    CHECK(options.fleet.boats == 3);
+    CHECK(options.fleet.subs == 1);
+    CHECK(options.fleet.cruisers == 1);
+    CHECK(options.fleet.carriers == 0);
+}
+
+TEST_CASE("size, counts, seed and help can be mixed in any order") {
+    GameOptions options = parse({"--subs", "2", "15", "--seed", "99", "20", "--cruisers", "4", "--help"});
+    CHECK(options.rows == 15);
+    CHECK(options.cols == 20);
+    CHECK(options.fleet.subs == 2);
+    CHECK(options.fleet.cruisers == 4);
+    CHECK(options.seed == 99u);
+    CHECK(options.help);
+}
+
+TEST_CASE("bad arguments are rejected") {
+    CHECK_THROWS_AS(parse({"10"}), std::invalid_argument);                 // only ROWS
+    CHECK_THROWS_AS(parse({"10", "10", "10"}), std::invalid_argument);     // extra number
+    CHECK_THROWS_AS(parse({"4", "10"}), std::invalid_argument);            // too small
+    CHECK_THROWS_AS(parse({"10", "27"}), std::invalid_argument);           // too big
+    CHECK_THROWS_AS(parse({"ten", "10"}), std::invalid_argument);          // not a number
+    CHECK_THROWS_AS(parse({"12x", "10"}), std::invalid_argument);          // trailing junk
+    CHECK_THROWS_AS(parse({"--boats", "-1"}), std::invalid_argument);      // negative count
+    CHECK_THROWS_AS(parse({"--boats"}), std::invalid_argument);            // missing value
+    CHECK_THROWS_AS(parse({"--frigates", "2"}), std::invalid_argument);    // unknown flag
+    CHECK_THROWS_AS(parse({"--boats", "0", "--subs", "0", "--cruisers", "0", "--carriers", "0"}),
+                    std::invalid_argument);                                // no ships at all
+}

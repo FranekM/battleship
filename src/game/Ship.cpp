@@ -11,3 +11,11 @@ bool Ship::occupies(Cell cell) const {
     return cell.x >= origin.x && cell.x <= last.x
         && cell.y >= origin.y && cell.y <= last.y;
 }
+
+// Ships are one-cell-wide rectangles, so they overlap when the rectangles intersect.
+bool Ship::overlaps(const Ship &other) const {
+    Cell last = lastCell();
+    Cell otherLast = other.lastCell();
+    return origin.x <= otherLast.x && other.origin.x <= last.x
+        && origin.y <= otherLast.y && other.origin.y <= last.y;
+}

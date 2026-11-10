@@ -16,13 +16,6 @@ std::string trim(const std::string &s) {
     return s.substr(first, last - first + 1);
 }
 
-// "SEA:" -> Layer::Sea; anything else -> nullopt.
-std::optional<Layer> parseHeader(const std::string &line) {
-    if (line.empty() || line.back() != ':')
-        return std::nullopt;
-    return parseLayer(line.substr(0, line.size() - 1));
-}
-
 std::optional<Direction> parseDirection(const std::string &text) {
     if (text == "HOR") return Direction::Horizontal;
     if (text == "VER") return Direction::Vertical;
@@ -55,41 +48,34 @@ std::optional<Ship> parseShip(const std::string &line) {
 
 namespace fleet_config {
 
-Fleet load(const std::string &path) {
-    Fleet fleet;
+std::vector<Ship> load(const std::string &path) {
+    std::vector<Ship> ships;
     std::ifstream in(path);
     if (!in)
-        return fleet;
+        return ships;
 
-    Layer current = Layer::Air;
     std::string rawLine;
     while (std::getline(in, rawLine)) {
         std::string line = trim(rawLine);
         if (line.empty())
             continue;
 
-        if (std::optional<Layer> header = parseHeader(line)) {
-            current = *header;
-        } else if (std::optional<Ship> ship = parseShip(line)) {
-            fleet[current].push_back(*ship);
-        } else {
+        std::optional<Ship> ship = parseShip(line);
+        if (!ship)
             throw std::runtime_error("bad line in " + path + ": " + line);
-        }
+        ships.push_back(*ship);
     }
-    return fleet;
+    return ships;
 }
 
-bool save(const std::string &path, const Player &player) {
+bool save(const std::string &path, const Board &board) {
     std::ofstream out(path);
     if (!out)
         return false;
 
-    for (const auto &[layer, board] : player.boards()) {
-        out << toString(layer) << ":\n";
-        for (const Ship &ship : board.ships()) {
-            out << ship.name << ' ' << ship.origin.x << ' ' << ship.origin.y << ' '
-                << ship.size << ' ' << toString(ship.direction) << '\n';
-        }
+    for (const Ship &ship : board.ships()) {
+        out << ship.name << ' ' << ship.origin.x << ' ' << ship.origin.y << ' '
+            << ship.size << ' ' << toString(ship.direction) << '\n';
     }
     return static_cast<bool>(out);
 }

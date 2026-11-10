@@ -35,6 +35,21 @@ TEST_CASE("ships starting off the board are rejected") {
                          std::runtime_error, Message("ship zero starts beyond board"));
 }
 
+TEST_CASE("overlapping ships are rejected") {
+    Board board(10, 10, {
+        {"carrier1", {1, 1}, 5, Direction::Horizontal},
+        {"sub1", {3, 1}, 3, Direction::Vertical},
+    });
+    CHECK_THROWS_MATCHES(validateBoard(board), std::runtime_error,
+                         Message("ship sub1 overlaps ship carrier1"));
+
+    Board apart(10, 10, {
+        {"carrier1", {1, 1}, 5, Direction::Horizontal},
+        {"sub1", {3, 2}, 3, Direction::Vertical},
+    });
+    CHECK_NOTHROW(validateBoard(apart));
+}
+
 TEST_CASE("ships longer than the board or with no length are rejected") {
     CHECK_THROWS_MATCHES(validateBoard(boardWith({"huge", {1, 1}, 11, Direction::Horizontal})),
                          std::runtime_error, Message("ship huge too large"));

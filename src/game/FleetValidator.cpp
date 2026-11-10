@@ -23,11 +23,12 @@ void validateShip(const Ship &ship, const Board &board) {
 }  // namespace
 
 void validateBoard(const Board &board) {
-    for (const Ship &ship : board.ships())
-        validateShip(ship, board);
-}
-
-void validatePlayer(const Player &player) {
-    for (const auto &[layer, board] : player.boards())
-        validateBoard(board);
+    const auto &ships = board.ships();
+    for (size_t i = 0; i < ships.size(); ++i) {
+        validateShip(ships[i], board);
+        for (size_t j = 0; j < i; ++j) {
+            if (ships[i].overlaps(ships[j]))
+                throw std::runtime_error("ship " + ships[i].name + " overlaps ship " + ships[j].name);
+        }
+    }
 }
