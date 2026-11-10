@@ -1,13 +1,11 @@
 #include "app/Game.h"
 
-#include <cctype>
 #include <cstdlib>
+#include <exception>
 #include <iostream>
-#include <optional>
-#include <random>
-#include <sstream>
 #include <utility>
 
+#include "app/Command.h"
 #include "game/Fleet.h"
 #include "render/Views.h"
 
@@ -19,20 +17,9 @@ Player makePlayer(const std::string &name, const GameOptions &options, std::mt19
     return Player(name, std::move(board));
 }
 
-// Row letter ("A", "b", ...) and column number ("1", "12", ...) -> Cell.
-// Only checks the format; the caller checks that the cell is on the board.
-std::optional<Cell> parseCell(const std::string &row, const std::string &col) {
-    if (row.size() != 1 || !std::isalpha(static_cast<unsigned char>(row[0])))
-        return std::nullopt;
-
-    std::istringstream in(col);
-    int x;
-    char extra;
-    if (!(in >> x) || in >> extra || x < 1)
-        return std::nullopt;
-
-    int y = std::toupper(static_cast<unsigned char>(row[0])) - 'A' + 1;
-    return Cell{x, y};
+// Cell -> "C4", the way the player types it.
+std::string cellName(Cell cell) {
+    return std::string(1, static_cast<char>('A' + cell.y - 1)) + std::to_string(cell.x);
 }
 
 }  // namespace
@@ -44,17 +31,33 @@ Game::Game(const GameOptions &options)
       opponent_(makePlayer("OPPONENT", options, rng_)) {}
 
 int Game::run() {
-    while (true) {
-        std::string command = ask("cmd: ");
-        if (command == "q")
-            break;
-        if (command == "fire")
-            fireCommand();
-        else if (command == "err")
-            errorCommand();
+    try {
+        while (std::optional<std::string> line = ask("cmd: ")) {
+            Command command = parseCommand(*line);
+            status_.clear();
+
+            switch (command.kind) {
+                case Command::Kind::Exit:
+                    screen_.clear();
+                    return EXIT_SUCCESS;
+                case Command::Kind::Fire:
+                    fireAt(command.cell, command.text);
+                    break;
+                case Command::Kind::Unknown:
+                    status_ = "unknown command: " + command.text + " (use /exit)";
+                    break;
+                case Command::Kind::Invalid:
+                    status_ = "type a cell like B7, or /exit";
+                    break;
+                case Command::Kind::Empty:
+                    break;
+            }
+        }
+    } catch (const std::exception &e) {
+        showErrorAndExit(e.what());
     }
 
-    screen_.clear();
+    screen_.clear();    // end of input
     return EXIT_SUCCESS;
 }
 
@@ -63,32 +66,24 @@ void Game::redraw() {
     drawBoard(screen_, opponent_.board(), opponent_.name(), layout_.opponent, /*showShips=*/false);
     drawBoard(screen_, player_.board(), player_.name(), layout_.player, /*showShips=*/true);
 
-    const char *help[] = {
-        "fire - shoot at the opponent",
-        "err - show error screen",
-        "q - quit the game",
-    };
-    int row = layout_.helpRow;
-    for (const char *line : help)
-        screen_.drawText(1, row++, line);
+    screen_.drawText(1, layout_.statusRow, status_);
+
+    const Board &board = opponent_.board();
+    std::string cellRange = "A1-" + cellName({board.cols(), board.rows()});
+    screen_.drawText(1, layout_.helpRow, cellRange + " - fire at a cell");
+    screen_.drawText(1, layout_.helpRow + 1, "/exit (/quit, /q) - quit the game");
 
     screen_.flush();
 }
 
-std::string Game::ask(const std::string &prompt) {
+std::optional<std::string> Game::ask(const std::string &prompt) {
     redraw();
     screen_.drawText(1, layout_.promptRow, prompt);
-    std::string answer;
-    if (!(std::cin >> answer))
-        return "q";
-    return answer;
-}
-
-void Game::waitForConfirm() {
-    std::string answer;
-    do {
-        screen_.drawText(1, layout_.promptRow, "q = OK: ");
-    } while (std::cin >> answer && answer != "q");
+    screen_.flush();
+    std::string line;
+    if (!std::getline(std::cin, line))
+        return std::nullopt;
+    return line;
 }
 
 void Game::showErrorAndExit(const std::string &message) {
@@ -107,30 +102,13 @@ void Game::showErrorAndExit(const std::string &message) {
     std::exit(EXIT_FAILURE);
 }
 
-void Game::fireCommand() {
-    std::string row = ask("row: ");
-    std::string col = ask("column: ");
-
+void Game::fireAt(Cell cell, const std::string &typed) {
     Board &target = opponent_.board();
-    std::optional<Cell> cell = parseCell(row, col);
-
-    std::string message;
-    if (!cell || !target.contains(*cell)) {
-        message = "invalid coordinates: " + row + " " + col;
-    } else {
-        ShotResult result = target.fire(*cell);
-        redraw();   // show the new shot marker
-        message = (result == ShotResult::Hit ? "HIT: " : "MISSED: ") + row + " " + std::to_string(cell->x);
+    if (!target.contains(cell)) {
+        status_ = "invalid coordinates: " + typed;
+        return;
     }
 
-    screen_.drawText(1, layout_.statusRow, message);
-    waitForConfirm();
-}
-
-void Game::errorCommand() {
-    screen_.drawText(1, layout_.promptRow, "error info: ");
-    std::string info;
-    std::cin.ignore();
-    std::getline(std::cin, info);
-    showErrorAndExit(info);
+    ShotResult result = target.fire(cell);
+    status_ = (result == ShotResult::Hit ? "HIT: " : "MISSED: ") + cellName(cell);
 }

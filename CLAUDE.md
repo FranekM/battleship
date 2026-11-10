@@ -30,7 +30,7 @@ New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal co
 - `src/game/`: rules and state only. `Types.h` (`Cell`, `Direction`, `ShotResult`), `Ship`, `Board`, `Player` (name + one `Board`), `Fleet` (`ShipType`, `FleetSpec`, `placeFleet`), `FleetValidator`.
 - `src/io/`: `FleetConfig`, which loads and saves fleet files (`name x y size HOR|VER` per line).
 - `src/render/`: `Screen` (ANSI output), `Views` (`drawBoard`, `drawShip`), `Layout.h` (`Layout::forBoard(rows, cols)` works out every screen position).
-- `src/app/`: `Options` (command-line parsing, in `battleship_core`) and `Game` (owns the screen, the RNG and both players, runs the command loop).
+- `src/app/`: `Options` (command-line parsing) and `Command` (parsing a prompt line), both in `battleship_core`, and `Game` (owns the screen, the RNG and both players, runs the command loop).
 
 `game/` and `io/` must never include `render/` or `app/`.
 
@@ -42,5 +42,13 @@ New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal co
 - **Direction:** `Horizontal` extends right along x, `Vertical` extends down along y. `Ship::lastCell()`, `occupies()` and `overlaps()` define a ship's extent; `Board::canPlace`, `Board::fire`, `validateBoard` and `drawShip` build on them.
 - **Placement:** `placeFleet` places ships longest first. For each ship it lists every position where `Board::canPlace` holds and picks one with the RNG, starting over (up to 100 tries) if a ship has nowhere to go. Ship names are type + number (`carrier1`, `boat2`). `Game` seeds one `std::mt19937` from `--seed` or `std::random_device`, and it's declared before the players because their construction uses it.
 - **Shots:** `Board::fire` records every shot and `drawBoard` draws the markers (red block for a hit, cyan shade for a miss). The opponent is drawn with `showShips = false`, so the markers are all the player sees of the opponent's board.
-- **Input:** `Game::ask` redraws the screen, prompts, and reads one word, returning `"q"` on end of input. Coordinates go through `parseCell` and `Board::contains` before `Board::fire`.
+- **Input:** one prompt, `cmd:`. `Game::ask` redraws the screen, prompts and reads a whole line, returning `nullopt` at end of input (which quits). `parseCommand` turns the line into a `Command`:
+  - a cell like `A10`, `e5` or `C 7` → `Fire` (format only)
+  - `/exit`, `/quit`, `/q` → `Exit`
+  - any other `/…` → `Unknown`
+  - blank → `Empty`
+  - anything else → `Invalid`
+
+  Every non-shot command must start with `/`; add new ones in `parseCommand` and the `switch` in `Game::run`. `Game::fireAt` checks `Board::contains` before `Board::fire`. Results and input errors go in `status_`, which `redraw()` shows above the prompt; there's no confirm step.
+- **Errors:** startup errors (bad arguments, a fleet that doesn't fit) go to stderr before the screen is used. Anything thrown inside the command loop is shown in the red error box by `showErrorAndExit`, which waits for `q` and exits with code 1. There's no command to open the box on purpose.
 - **Colours:** `Screen::setColor` always sets both foreground and background. Views reset to `Color::White` after drawing in colour.

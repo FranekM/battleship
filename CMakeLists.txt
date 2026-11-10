@@ -20,6 +20,7 @@ add_library(battleship_core STATIC
         src/game/FleetValidator.cpp
         src/io/FleetConfig.cpp
         src/app/Options.cpp
+        src/app/Command.cpp
         )
 target_include_directories(battleship_core PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_compile_options(battleship_core PRIVATE ${BATTLESHIP_WARNINGS})

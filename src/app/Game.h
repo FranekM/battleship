@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <random>
 #include <string>
 
@@ -19,18 +20,17 @@ public:
 private:
     void redraw();
 
-    // Redraws, shows the prompt and returns the next word typed ("q" on end of input).
-    std::string ask(const std::string &prompt);
-    void waitForConfirm();
+    // Redraws, shows the prompt and returns the line typed (nullopt at end of input).
+    std::optional<std::string> ask(const std::string &prompt);
     [[noreturn]] void showErrorAndExit(const std::string &message);
 
-    // One method per command at the "cmd:" prompt.
-    void fireCommand();
-    void errorCommand();
+    // Fires at the opponent's board and reports the result on the status line.
+    void fireAt(Cell cell, const std::string &typed);
 
     Screen screen_;
     Layout layout_;
     std::mt19937 rng_;      // declared before the players: it is used to build them
     Player player_;
     Player opponent_;
+    std::string status_;    // result of the last input, shown above the prompt
 };

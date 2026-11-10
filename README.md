@@ -55,13 +55,14 @@ Both players get the same fleet. Ships are placed at random, horizontally or ver
 
 ### Commands
 
-Type these at the `cmd:` prompt:
+Type these at the `cmd:` prompt and press Enter:
 
-| Command | Action |
-|---------|--------|
-| `fire`  | Fire at the opponent. You are asked for a row letter (`A`, `B`, …) and a column number (`1`, `2`, …). Hits are marked in red on the opponent's board and misses with a light shade. Confirm the result with `q`. |
-| `err`   | Show the error screen with a message you type in. |
-| `q`     | Quit. |
+| Input | Action |
+|-------|--------|
+| a cell, e.g. `B7` or `e10` | Fire at that cell of the opponent's board: row letter, then column number, in either case. The result appears above the prompt, and the cell is marked in red for a hit or with a light shade for a miss. |
+| `/exit` (or `/quit`, `/q`) | Quit. |
+
+Every command other than a shot starts with `/`.
 
 ## Project layout
 
