@@ -55,6 +55,46 @@ TEST_CASE("the ai option picks the opponent's level, normal by default") {
     CHECK_THROWS_AS(parse({"--ai"}), std::invalid_argument);
 }
 
+TEST_CASE("the host and join options pick the network modes") {
+    GameOptions local = parse({});
+    CHECK(local.mode == GameOptions::Mode::Local);
+
+    GameOptions host = parse({"12", "12", "--host", "--port", "9000", "--name", "Bartek", "--seed", "5"});
+    CHECK(host.mode == GameOptions::Mode::Host);
+    CHECK(host.port == 9000);
+    CHECK(host.rows == 12);
+    CHECK(host.name == "Bartek");
+
+    CHECK(parse({"--host"}).port == kDefaultPort);
+
+    GameOptions join = parse({"--join", "wss://abc.trycloudflare.com", "--name", "Ola"});
+    CHECK(join.mode == GameOptions::Mode::Join);
+    CHECK(join.joinUrl == "wss://abc.trycloudflare.com");
+    CHECK(join.name == "Ola");
+}
+
+TEST_CASE("network options that don't fit together are rejected") {
+    CHECK_THROWS_AS(parse({"--host", "--join", "ws://x:1"}), std::invalid_argument);
+    CHECK_THROWS_AS(parse({"--port", "9000"}), std::invalid_argument);              // no --host
+    CHECK_THROWS_AS(parse({"--host", "--port", "70000"}), std::invalid_argument);
+    CHECK_THROWS_AS(parse({"--host", "--ai", "hard"}), std::invalid_argument);
+    CHECK_THROWS_AS(parse({"--join", "ws://x:1", "12", "12"}), std::invalid_argument);   // host picks
+    CHECK_THROWS_AS(parse({"--join", "ws://x:1", "--boats", "3"}), std::invalid_argument);
+    CHECK_THROWS_AS(parse({"--join", "ws://x:1", "--seed", "1"}), std::invalid_argument);
+    CHECK_THROWS_AS(parse({"--join", "http://x:1"}), std::invalid_argument);         // not ws
+    CHECK_THROWS_AS(parse({"--name", "a-name-that-is-far-too-long"}), std::invalid_argument);
+    CHECK_THROWS_AS(parse({"--name", "\x1b[31mEVIL"}), std::invalid_argument);     // control chars
+    CHECK_THROWS_AS(parse({"--bind", "127.0.0.1"}), std::invalid_argument);         // no --host
+}
+
+TEST_CASE("bind address and name defaults") {
+    GameOptions host = parse({"--host"});
+    CHECK(host.bindAddress == "0.0.0.0");
+    CHECK(host.name == "PLAYER");      // not the login name
+    CHECK(parse({"--host", "--bind", "127.0.0.1"}).bindAddress == "127.0.0.1");
+    CHECK(parse({"--name", "Łukasz"}).name == "Łukasz");
+}
+
 TEST_CASE("bad arguments are rejected") {
     CHECK_THROWS_AS(parse({"10"}), std::invalid_argument);                 // only ROWS
     CHECK_THROWS_AS(parse({"10", "10", "10"}), std::invalid_argument);     // extra number

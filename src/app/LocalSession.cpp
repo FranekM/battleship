@@ -6,19 +6,10 @@
 
 #include "game/Fleet.h"
 
-namespace {
-
-Player makePlayer(const std::string &name, const GameOptions &options, std::mt19937 &rng) {
-    Board board(options.rows, options.cols);
-    placeFleet(board, options.fleet, rng);
-    return Player(name, std::move(board));
-}
-
-}  // namespace
-
 LocalSession::LocalSession(const GameOptions &options, std::chrono::milliseconds thinkTime)
     : rng_(options.seed ? *options.seed : std::random_device{}()),
-      match_(makePlayer("PLAYER", options, rng_), makePlayer("OPPONENT", options, rng_), kYou),
+      match_(makeRandomMatch("PLAYER", "OPPONENT", options.rows, options.cols, options.fleet,
+                             kYou, rng_)),
       yourView_(options.rows, options.cols, options.fleet.lengths()),
       aiView_(options.rows, options.cols, options.fleet.lengths()),
       ai_(makeStrategy(options.ai)),

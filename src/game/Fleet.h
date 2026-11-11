@@ -25,7 +25,14 @@ struct FleetSpec {
     std::vector<int> lengths() const;
 };
 
+class Match;
+
 // Places the fleet at random on an empty board, with no ships overlapping.
 // Ships are named after their type and number: "carrier1", "boat2", ...
 // Throws std::runtime_error if the fleet doesn't fit.
 void placeFleet(Board &board, const FleetSpec &fleet, std::mt19937 &rng);
+
+// A new match with both fleets placed at random: seat 1's first, then seat 0's,
+// always in that order so a seed gives the same boards everywhere.
+Match makeRandomMatch(const std::string &name0, const std::string &name1, int rows, int cols,
+                      const FleetSpec &fleet, int firstSeat, std::mt19937 &rng);

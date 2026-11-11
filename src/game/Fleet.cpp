@@ -1,7 +1,10 @@
 #include "game/Fleet.h"
 
 #include <stdexcept>
+#include <utility>
 #include <vector>
+
+#include "game/Match.h"
 
 namespace {
 
@@ -94,4 +97,13 @@ void placeFleet(Board &board, const FleetSpec &fleet, std::mt19937 &rng) {
     }
     throw std::runtime_error("fleet does not fit on a " + std::to_string(board.rows()) + "x"
                              + std::to_string(board.cols()) + " board");
+}
+
+Match makeRandomMatch(const std::string &name0, const std::string &name1, int rows, int cols,
+                      const FleetSpec &fleet, int firstSeat, std::mt19937 &rng) {
+    Board board1(rows, cols);
+    placeFleet(board1, fleet, rng);
+    Board board0(rows, cols);
+    placeFleet(board0, fleet, rng);
+    return Match(Player(name0, std::move(board0)), Player(name1, std::move(board1)), firstSeat);
 }

@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A terminal battleship-style game in C++17 that draws everything with ANSI escape codes and Unicode box-drawing characters. You play a turn-based match against a computer opponent (easy, normal or hard). Each player has one board whose size and fleet are set on the command line. Both fleets are placed at random.
+A terminal battleship-style game in C++17 that draws everything with ANSI escape codes and Unicode box-drawing characters. You play a turn-based match against a computer opponent (easy, normal or hard) or against a friend over WebSocket (`--host` / `--join`). Each player has one board whose size and fleet are set on the command line. Both fleets are placed at random.
 
-Online play with friends is planned, in phases. Phase 1 (the match and the AI) and phase 2 (a `Session` interface between the UI and the opponent) are done. Phase 3 is next: `HostSession` and `RemoteSession` over WebSocket (IXWebSocket and nlohmann/json via FetchContent, optional OpenSSL for `wss://`), started with `--host [PORT]` / `--join URL`. The host is authoritative and only ever sends shot results, never the opponent's ships.
+Possible next steps (not started): an LLM opponent as another `ShotStrategy`; reading keyboard and network together (`poll()`), so `/exit` works while waiting for the opponent and a vanished opponent is noticed without waiting for input; manual ship placement (see `FleetValidator`/`FleetConfig`).
 
 ## Workflow
 
@@ -14,18 +14,23 @@ The user reviews and commits all changes. Never run `git commit`, `git add` or `
 
 ## Build, run, test
 
-CMake is the only build system. The first configure downloads Catch2 via FetchContent; pass `-DBATTLESHIP_BUILD_TESTS=OFF` to skip it.
+CMake is the only build system. The first configure downloads IXWebSocket (v11.4.5) and nlohmann/json (v3.11.3), plus Catch2 for the tests, via FetchContent; pass `-DBATTLESHIP_BUILD_TESTS=OFF` to skip the tests. TLS, which `wss://` needs, is on only if `find_package(OpenSSL)` succeeds; CMake prints `battleship: OpenSSL found/not found`, and `IXWEBSOCKET_USE_TLS` is defined accordingly. Changing that needs a fresh `build/` (the `USE_TLS` cache entry). zlib compression is off. IXWebSocket builds with `-w`; its warnings aren't ours.
 
 ```
 cmake -B build && cmake --build build
 ./build/battleship [ROWS COLS] [--boats N] [--subs N] [--cruisers N] [--carriers N] [--ai easy|normal|hard] [--seed N]
-ctest --test-dir build                       # all unit tests (a few seconds; the AI benchmark plays 600 games)
+./build/battleship [ROWS COLS] [fleet options] [--seed N] --host [--port N] [--bind ADDR] [--name NAME]
+./build/battleship --join ws://HOST:PORT/JOINCODE [--name NAME]
+ctest --test-dir build                       # all unit tests (a few seconds; the AI benchmark plays 600 games,
+                                             # the network tests use random localhost ports, 60 s timeout each)
 ./build/tests/battleship_tests "<test name>" # one Catch2 test case
 ```
 
-`--seed N` makes ship placement and the AI's shots reproducible, which is useful when driving the game in tmux to check the screen. The AI pauses 0.7 s before each shot only when stdin is a terminal, so piped input (`printf 'A1\nA2\n/exit\n' | ./build/battleship`) runs at full speed. Bad arguments print usage to stderr and exit 2; a fleet that doesn't fit exits 1. Both happen before the screen is touched.
+`--seed N` makes ship placement and the AI's shots reproducible (never the host's join code), which is useful when driving the game in tmux to check the screen. The AI pauses 0.7 s before each shot only when stdin is a terminal, so piped input (`printf 'A1\nA2\n/exit\n' | ./build/battleship`) runs at full speed. Bad arguments print usage to stderr and exit 2; a fleet that doesn't fit exits 1. Both happen before the screen is touched, as do network start-up errors (port in use, nobody hosting, refused, `wss://` without TLS), which also exit 1.
 
-New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal code goes in the `battleship_core` library (game rules, AI, io, option and command parsing), terminal and app code in the `battleship` executable, and tests in `tests/CMakeLists.txt`. Includes are rooted at `src/`, for example `#include "game/Board.h"`. Warnings are `-Wall -Wextra -Wpedantic`, and the build is warning-free.
+To try online play by hand, run host and guest in two tmux sessions on localhost (`--host --port 7790`, then `--join ws://127.0.0.1:7790/<code>` with the join code the host prints). `NetworkSessionTest` has `RawClient` and `FakeHost` helpers for playing a hostile guest or host. When scripting tmux, send cells with `tmux send-keys -l` (literal): without `-l`, `F1`–`F10` are sent as function keys.
+
+New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal or socket code goes in the `battleship_core` library (game rules, AI, io, protocol, option and command parsing, `LocalSession`), code that uses IXWebSocket in `battleship_net`, terminal and app code in the `battleship` executable, and tests in `tests/CMakeLists.txt`. Includes are rooted at `src/`, for example `#include "game/Board.h"`. Warnings are `-Wall -Wextra -Wpedantic`, and the build is warning-free.
 
 ## Layout and dependency rule
 
@@ -36,12 +41,13 @@ New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal co
   - `Fleet` (`ShipType`, `FleetSpec`, `placeFleet`), `FleetValidator`
 - `src/ai/`: `ShotStrategy` (the interface, `Difficulty`, `makeStrategy`, shared helpers) and one class per level: `RandomStrategy` (easy), `HuntTargetStrategy` (normal), `ProbabilityStrategy` (hard).
 - `src/io/`: `FleetConfig`, which loads and saves fleet files (`name x y size HOR|VER` per line).
+- `src/net/`: `Protocol` (message structs and JSON encode/decode) and `SafeText` (cleaning network strings), both in `battleship_core`, `EventQueue.h` (bounded thread-safe queue), and in `battleship_net`: `HostSession` and `RemoteSession`. Only the `.cpp` files include IXWebSocket headers; the headers forward-declare `ix::` types.
 - `src/render/`: `Screen` (ANSI output), `Views` (`drawBoard`, `drawTrackingGrid`), `Layout.h` (`Layout::forBoard(rows, cols)` works out every screen position).
 - `src/app/`:
   - in `battleship_core`: `Options` (command-line parsing), `Command` (parsing a prompt line), `Session.h` (the interface between the UI and a match) and `LocalSession` (a match against the AI in this process: owns the RNG, the `Match`, both `TrackingGrid`s and the AI)
-  - in the executable: `Game` (the terminal UI over a `Session`) and `main.cpp` (which picks and builds the session)
+  - in the executable: `Game` (the terminal UI over a `Session`) and `main.cpp` (which picks and builds the session for `--host`/`--join`/local, and prints the host's join code)
 
-`game/`, `ai/` and `io/` must never include `render/` or `app/`.
+`game/`, `ai/` and `io/` must never include `render/`, `app/` or `net/`.
 
 `FleetValidator` and `FleetConfig` aren't used by the game right now. They are kept, tested, for future manual ship placement; don't delete them as dead code.
 
@@ -53,9 +59,30 @@ New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal co
   - On your turn it checks the cell against `opponentGrid()` and calls `fire()`.
   - Results come back as `SessionEvent`s (`ShotResolved`, `GameOver`, `OpponentLeft`, `Error`). `Game::run` drains them with `pollEvent()`, and while `!myTurn() && !over()` it shows "Opponent's turn..." and blocks on `waitForEvent()`.
   - `LocalSession` queues your shot's events in `fire()` and computes the AI's shot lazily in `waitForEvent()`, after `thinkTime`. `main.cpp` sets that to 700 ms on a terminal and 0 when input is piped.
-  - `revealedOpponentBoard()` returns the real opponent board after the game ends, or `nullptr` if the session can't know it (a future network client).
+  - `revealedOpponentBoard()` returns the real opponent board after the game ends, or `nullptr` if the session can't know it (`RemoteSession`).
   - A new kind of opponent is a new `Session` implementation; `Game` shouldn't need changes.
-- **Match:** seat 0 is you and seat 1 is the AI (`LocalSession::kYou`/`kAi`), and you fire first. `Match::fire(seat, cell)` is the only way to shoot. It rejects shots out of turn, off the board, repeated or after the game is over (`std::invalid_argument`). It passes the turn after every shot and returns a `ShotOutcome`, whose `sunk` holds the whole `Ship` so its cells can be revealed. `Board::fire` itself doesn't reject repeats.
+- **Online play:** the host is authoritative.
+  - `HostSession` owns the `Match`, places both fleets with `makeRandomMatch`, flips a coin for the first turn, and plays seat 1 from the guest's `fire` messages. It checks them with `Match::fire`, and a refusal goes back as an `error` message rather than an exception.
+  - `RemoteSession` sends `hello`, gets `welcome` (board size, fleet lengths, its own ships, whose turn), then sends `fire` and mirrors `shot` results into its own `Board` and `TrackingGrid`. The guest never receives the host's ships, only sunk ones inside `shot.sunk`.
+  - Turn and winner aren't sent: the turn passes after every `shot`, and `gameOver` in a shot means the shooter won.
+  - Protocol v1 is in `net/Protocol.h`. Bump `kVersion` on any incompatible change; both sides refuse a mismatch with a clear message.
+  - **Threads:** IXWebSocket calls back on its own threads. The callbacks only keep the connection list and push raw messages into an `EventQueue`; decoding, the `Match` and the session state are touched on the game thread only.
+    - In `HostSession`, `connectionsMutex_` guards `connections_` and `guestId_`. The game thread holds it while calling a socket (`send`, `sendTo`, `refuse`), which keeps the socket alive, because its Close callback must take the same lock before IXWebSocket destroys it.
+    - Callbacks never call a socket while holding the lock. `started_` and `RemoteSession::overflowed_` are atomic.
+  - A disconnect or `bye` becomes `OpponentLeft`, which ends the game with no winner.
+  - **Limitation:** `Game` blocks on stdin during your turn, so a vanished opponent is noticed only after your next input.
+- **Network security:** treat everything from the other side as hostile.
+  - **Strings:** `Protocol::decode` runs every string field through `safeText` (`net/SafeText.h`), which drops control characters, C1, bidi overrides and invalid UTF-8, and caps length at `kMaxNetworkName`/`kMaxNetworkMessage`. Decode errors are cleaned too, because they can quote input. Any new string field or error text from the network must go through it. `--name` is rejected unless it's already clean.
+  - **Who joins:** `HostSession` accepts only connections to `/<joinCode>` (8 characters from `std::random_device`, never from the seeded generator) whose `Origin` isn't `http(s)://`, at most `kMaxCandidates` at once.
+    - The first valid `hello` takes the seat; the other candidates are refused. Every refusal sends an `error` and closes the connection (`refuse`).
+    - A candidate silent past `helloTimeout` (10 s; tests pass less) is closed by `refuseSilentCandidates`, which `waitForOpponent` runs at least once a second.
+    - After `kMaxInvalidMessages` invalid messages, the guest is disconnected.
+  - **Guest checks:** `RemoteSession` checks the welcome (`checkWelcome`: size in range, fleet sane, its ships equal to the fleet and passing `validateBoard`) and every shot.
+    - It recomputes the host's shots at its own board and compares; results of its own shots must be possible.
+    - A violation calls `hostBrokeRules`, which sends an `Error` event, sets `aborted_` and closes the socket.
+  - **Flooding:** `EventQueue` holds at most 256 items (`push` returns false when full). A flooding peer is closed. "Connection closed" notices use `pushAlways`, so they're never lost.
+  - **Remaining risk:** IXWebSocket (v11.4.5 and v11.4.6) has no maximum message size, so a connected peer could exhaust memory with one huge frame. The join code limits this to the invited friend. `wss://` relies on IXWebSocket's default certificate check against system CAs, which must not be turned off.
+- **Match:** in a local game seat 0 is you and seat 1 is the AI (`LocalSession::kYou`/`kAi`), and you fire first. `makeRandomMatch` (in `Fleet.h`) places seat 1's fleet first, then seat 0's, so a seed gives the same boards; don't build both `Player`s inside one call's argument list, whose evaluation order is unspecified. `Match::fire(seat, cell)` is the only way to shoot. It rejects shots out of turn, off the board, repeated or after the game is over (`std::invalid_argument`). It passes the turn after every shot and returns a `ShotOutcome`, whose `sunk` holds the whole `Ship` so its cells can be revealed. `Board::fire` itself doesn't reject repeats.
 - **Knowledge, not boards:** each side has a `TrackingGrid` fed only with its own `ShotOutcome`s. The opponent's board is drawn from your grid (`drawTrackingGrid`), and an AI decides only from its grid, so neither ever reads the hidden `Board`. Online play depends on this, because a client will never receive the opponent's ships. The real opponent board is drawn only after the game ends (`drawBoard`, revealing ships).
 - **AI:** `ShotStrategy::nextShot(const TrackingGrid &, std::mt19937 &)` must return an untried cell. A future LLM opponent is meant to be another implementation of this interface. `StrategyTest` checks that no level repeats a cell, that every level finishes, and that the average number of shots is ordered hard < normal < easy (currently about 47 / 51 / 95 on 10×10).
 - **Placement:** `placeFleet` places ships longest first. For each ship it lists every position where `Board::canPlace` holds and picks one with the RNG, starting over (up to 100 tries) if a ship has nowhere to go. Ship names are type + number (`carrier1`, `boat2`). `LocalSession` seeds one `std::mt19937` from `--seed` or `std::random_device`. It's declared before `match_` because placing the fleets uses it, and the AI then draws its shots from it too.
