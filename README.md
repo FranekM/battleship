@@ -77,7 +77,7 @@ src/game/     game rules and state: Ship, Board, Player, Match (turns, sinking, 
 src/ai/       computer opponents: easy, normal and hard shot strategies
 src/io/       loading and saving fleet files (kept for manual placement, not used yet)
 src/render/   terminal drawing: Screen, Views, Layout
-src/app/      Game (the match loop), Command (prompt parsing), Options (command-line parsing)
+src/app/      Game (terminal UI), Session + LocalSession (a match vs the AI), Command, Options
 tests/        unit tests (Catch2)
 ```
 

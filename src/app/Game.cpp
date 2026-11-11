@@ -1,27 +1,14 @@
 #include "app/Game.h"
 
-#include <chrono>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
-#include <thread>
 #include <utility>
 
-#include <unistd.h>
-
 #include "app/Command.h"
-#include "game/Fleet.h"
 #include "render/Views.h"
 
 namespace {
-
-constexpr auto kAiPause = std::chrono::milliseconds(700);
-
-Player makePlayer(const std::string &name, const GameOptions &options, std::mt19937 &rng) {
-    Board board(options.rows, options.cols);
-    placeFleet(board, options.fleet, rng);
-    return Player(name, std::move(board));
-}
 
 // Cell -> "C4", the way the player types it.
 std::string cellName(Cell cell) {
@@ -39,29 +26,25 @@ std::string describe(const std::string &shooter, const ShotOutcome &outcome, con
 
 }  // namespace
 
-Game::Game(const GameOptions &options)
-    : layout_(Layout::forBoard(options.rows, options.cols)),
-      rng_(options.seed ? *options.seed : std::random_device{}()),
-      match_(makePlayer("PLAYER", options, rng_), makePlayer("OPPONENT", options, rng_), kYou),
-      yourView_(options.rows, options.cols, options.fleet.lengths()),
-      aiView_(options.rows, options.cols, options.fleet.lengths()),
-      ai_(makeStrategy(options.ai)),
-      opponentTitle_("OPPONENT (" + toString(options.ai) + ")"),
-      pauseForAi_(isatty(STDIN_FILENO)) {}
+Game::Game(std::unique_ptr<Session> session)
+    : session_(std::move(session)),
+      layout_(Layout::forBoard(session_->myBoard().rows(), session_->myBoard().cols())) {}
 
 int Game::run() {
     try {
         while (true) {
-            if (!match_.over() && match_.turn() == kAi) {
-                aiShot();
+            // Show whatever has happened, and wait out the opponent's turn.
+            while (std::optional<SessionEvent> event = session_->pollEvent())
+                apply(*event);
+            if (!session_->over() && !session_->myTurn()) {
+                redraw();
+                screen_.drawText(1, layout_.promptRow, "Opponent's turn...");
+                screen_.flush();
+                apply(session_->waitForEvent());
                 continue;
             }
 
-            std::string prompt = "cmd: ";
-            if (match_.over())
-                prompt = match_.winner() == kYou ? "You win! Type /exit: " : "You lose. Type /exit: ";
-
-            std::optional<std::string> line = ask(prompt);
+            std::optional<std::string> line = ask(session_->over() ? endPrompt() : "cmd: ");
             if (!line)
                 break;      // end of input
 
@@ -73,7 +56,7 @@ int Game::run() {
                     screen_.clear();
                     return EXIT_SUCCESS;
                 case Command::Kind::Fire:
-                    if (match_.over())
+                    if (session_->over())
                         status_ = "the game is over";
                     else
                         yourShot(command.cell, command.text);
@@ -99,16 +82,18 @@ int Game::run() {
 void Game::redraw() {
     screen_.clear();
 
-    // When the game ends, reveal where the opponent's ships were.
-    if (match_.over())
-        drawBoard(screen_, match_.player(kAi).board(), opponentTitle_, layout_.opponent);
+    // When the game ends, reveal where the opponent's ships were, if the session knows.
+    const Board *revealed = session_->revealedOpponentBoard();
+    if (revealed)
+        drawBoard(screen_, *revealed, session_->opponentName(), layout_.opponent);
     else
-        drawTrackingGrid(screen_, yourView_, opponentTitle_, layout_.opponent);
-    drawBoard(screen_, match_.player(kYou).board(), match_.player(kYou).name(), layout_.player);
+        drawTrackingGrid(screen_, session_->opponentGrid(), session_->opponentName(), layout_.opponent);
+    drawBoard(screen_, session_->myBoard(), "PLAYER", layout_.player);
 
     screen_.drawText(1, layout_.statusRow, status_);
 
-    std::string cellRange = "A1-" + cellName({yourView_.cols(), yourView_.rows()});
+    const TrackingGrid &grid = session_->opponentGrid();
+    std::string cellRange = "A1-" + cellName({grid.cols(), grid.rows()});
     screen_.drawText(1, layout_.helpRow, cellRange + " - fire at a cell");
     screen_.drawText(1, layout_.helpRow + 1, "/exit (/quit, /q) - quit the game");
 
@@ -142,29 +127,44 @@ void Game::showErrorAndExit(const std::string &message) {
 }
 
 void Game::yourShot(Cell cell, const std::string &typed) {
-    if (!yourView_.contains(cell)) {
+    const TrackingGrid &grid = session_->opponentGrid();
+    if (!grid.contains(cell)) {
         status_ = "invalid coordinates: " + typed;
         return;
     }
-    if (yourView_.tried(cell)) {
+    if (grid.tried(cell)) {
         status_ = "you already fired at " + cellName(cell);
         return;
     }
-
-    ShotOutcome outcome = match_.fire(kYou, cell);
-    yourView_.record(outcome);
-    status_ = describe("You", outcome, "");
+    session_->fire(cell);
 }
 
-void Game::aiShot() {
-    if (pauseForAi_) {
-        redraw();
-        screen_.drawText(1, layout_.promptRow, "Opponent is aiming...");
-        screen_.flush();
-        std::this_thread::sleep_for(kAiPause);
-    }
+void Game::apply(const SessionEvent &event) {
+    auto append = [this](const std::string &text) {
+        status_ += (status_.empty() ? "" : "    ") + text;
+    };
 
-    ShotOutcome outcome = match_.fire(kAi, ai_->nextShot(aiView_, rng_));
-    aiView_.record(outcome);
-    status_ += (status_.empty() ? "" : "    ") + describe("Opponent", outcome, "your ");
+    switch (event.kind) {
+        case SessionEvent::Kind::ShotResolved:
+            if (event.byMe)
+                append(describe("You", event.outcome, ""));
+            else
+                append(describe("Opponent", event.outcome, "your "));
+            break;
+        case SessionEvent::Kind::GameOver:
+            break;      // the prompt says who won
+        case SessionEvent::Kind::OpponentLeft:
+            append("your opponent left the game");
+            break;
+        case SessionEvent::Kind::Error:
+            append("error: " + event.message);
+            break;
+    }
+}
+
+std::string Game::endPrompt() const {
+    std::optional<bool> won = session_->iWon();
+    if (!won)
+        return "Game over. Type /exit: ";
+    return *won ? "You win! Type /exit: " : "You lose. Type /exit: ";
 }
