@@ -49,6 +49,7 @@ public:
     void fire(Cell cell) override;
     std::optional<SessionEvent> pollEvent() override;
     SessionEvent waitForEvent() override;
+    std::optional<SessionEvent> waitForEventFor(std::chrono::milliseconds timeout) override;
 
 private:
     // What the network thread hands to the game thread.

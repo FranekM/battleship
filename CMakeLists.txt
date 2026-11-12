@@ -96,6 +96,20 @@ add_executable(battleship
 target_link_libraries(battleship PRIVATE battleship_net)
 target_compile_options(battleship PRIVATE ${BATTLESHIP_WARNINGS})
 
+# MCP server: lets an AI assistant (e.g. Claude Code) join a hosted game as the guest.
+# The library has no sockets, so its tests can drive it with a LocalSession.
+add_library(battleship_mcp STATIC
+        src/mcp/TextView.cpp
+        src/mcp/GameTools.cpp
+        src/mcp/McpServer.cpp
+        )
+target_link_libraries(battleship_mcp PUBLIC battleship_core)
+target_compile_options(battleship_mcp PRIVATE ${BATTLESHIP_WARNINGS})
+
+add_executable(battleship-mcp src/mcp/main.cpp)
+target_link_libraries(battleship-mcp PRIVATE battleship_mcp battleship_net)
+target_compile_options(battleship-mcp PRIVATE ${BATTLESHIP_WARNINGS})
+
 if(BATTLESHIP_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)

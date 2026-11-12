@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <optional>
 #include <string>
 
@@ -52,4 +53,9 @@ public:
     // Waits for the next event. Call it only while it isn't your turn and the
     // match isn't over, or when pollEvent() has something.
     virtual SessionEvent waitForEvent() = 0;
+
+    // Like waitForEvent, but gives up after `timeout`. Returns nullopt on timeout,
+    // or straight away when nothing can arrive (the match is over and no events
+    // are queued). Safe to call at any time.
+    virtual std::optional<SessionEvent> waitForEventFor(std::chrono::milliseconds timeout) = 0;
 };

@@ -69,3 +69,10 @@ void LocalSession::pushShot(bool byMe, const ShotOutcome &outcome) {
         events_.push_back(end);
     }
 }
+
+std::optional<SessionEvent> LocalSession::waitForEventFor(std::chrono::milliseconds) {
+    // The AI shoots as soon as it's asked to, so there is never anything to wait out.
+    if (events_.empty() && (match_.over() || match_.turn() != kAi))
+        return std::nullopt;
+    return waitForEvent();
+}

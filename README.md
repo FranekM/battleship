@@ -24,7 +24,7 @@ The unit tests use [Catch2](https://github.com/catchorg/Catch2), which CMake dow
 
 ```sh
 ctest --test-dir build              # everything
-ctest --test-dir build -L net       # one module: game, ai, io, app or net
+ctest --test-dir build -L net       # one module: game, ai, io, app, net or mcp
 ```
 
 The tests mirror the source folders (`tests/game/` tests `src/game/`, and so on), with one test program per module.
@@ -110,6 +110,30 @@ Then play as usual. "Opponent's turn..." shows while your friend is aiming. If e
 - The joining player checks every message from the host, including every result for a shot at its own board. A host that sends something impossible ends the game with "the host broke the rules".
 - The host still holds both fleets, so play with people you trust not to peek.
 
+## Play against Claude Code
+
+`battleship-mcp` is an [MCP](https://modelcontextprotocol.io) server that lets Claude Code join a game you host and play against you. It's built alongside the game.
+
+Register it with Claude Code once, then restart Claude Code:
+
+```sh
+claude mcp add battleship -- /path/to/battleship/build/battleship-mcp
+```
+
+Then, for each game:
+
+```sh
+./build/battleship --host --bind 127.0.0.1      # prints the join address with its code
+```
+
+Tell Claude, for example: *"Let's play battleship. Join ws://127.0.0.1:7777/8nhcjqxe"*.
+- Claude joins as your opponent, and you play in your terminal as usual.
+- On its turn it fires; on yours it waits until you've shot.
+
+Claude plays like any other guest: it sees its own board and the results of its own shots, never your ships, and your game checks every move it makes.
+
+The tools Claude gets are `join_game`, `get_state`, `fire`, `wait_for_turn` and `leave_game`. The server speaks MCP 2026-07-28 and also accepts the older `initialize`-based versions back to 2024-11-05.
+
 ## Project layout
 
 ```
@@ -120,6 +144,7 @@ src/io/       loading and saving fleet files (kept for manual placement, not use
 src/render/   terminal drawing: Screen, Views, Layout
 src/net/      online play: Protocol (JSON messages), SafeText, HostSession, RemoteSession
 src/app/      Game (terminal UI), Session + LocalSession (a match vs the AI), Command, Options
+src/mcp/      battleship-mcp: MCP server (McpServer), its tools (GameTools) and text boards (TextView)
 tests/        unit tests (Catch2), one folder per module, shared helpers in tests/support/
 ```
 

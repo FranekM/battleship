@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A terminal battleship-style game in C++17 that draws everything with ANSI escape codes and Unicode box-drawing characters. You play a turn-based match against a computer opponent (easy, normal or hard) or against a friend over WebSocket (`--host` / `--join`). Each player has one board whose size and fleet are set on the command line. Both fleets are placed at random.
+A terminal battleship-style game in C++17 that draws everything with ANSI escape codes and Unicode box-drawing characters. You play a turn-based match against a computer opponent (easy, normal or hard), against a friend over WebSocket (`--host` / `--join`), or against Claude Code through the `battleship-mcp` MCP server (Claude joins your hosted game as the guest). Each player has one board whose size and fleet are set on the command line. Both fleets are placed at random.
 
 Possible next steps (not started): an LLM opponent as another `ShotStrategy`; reading keyboard and network together (`poll()`), so `/exit` works while waiting for the opponent and a vanished opponent is noticed without waiting for input; manual ship placement (see `FleetValidator`/`FleetConfig`).
 
@@ -22,7 +22,7 @@ cmake -B build && cmake --build build
 ./build/battleship [ROWS COLS] [fleet options] [--seed N] --host [--port N] [--bind ADDR] [--name NAME]
 ./build/battleship --join ws://HOST:PORT/JOINCODE [--name NAME]
 ctest --test-dir build                       # all tests (a few seconds; the AI benchmark plays 600 games)
-ctest --test-dir build -L game               # one module: game, ai, io, app or net
+ctest --test-dir build -L game               # one module: game, ai, io, app, net or mcp
 ./build/tests/game/battleship_game_tests "<test name>"   # one Catch2 test case
 ```
 
@@ -58,6 +58,10 @@ New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal or
 - `src/ai/`: `ShotStrategy` (the interface, `Difficulty`, `makeStrategy`, shared helpers) and one class per level: `RandomStrategy` (easy), `HuntTargetStrategy` (normal), `ProbabilityStrategy` (hard).
 - `src/io/`: `FleetConfig`, which loads and saves fleet files (`name x y size HOR|VER` per line).
 - `src/net/`: `Protocol` (message structs and JSON encode/decode) and `SafeText` (cleaning network strings), both in `battleship_core`, `EventQueue.h` (bounded thread-safe queue), and in `battleship_net`: `HostSession` and `RemoteSession`. Only the `.cpp` files include IXWebSocket headers; the headers forward-declare `ix::` types.
+- `src/mcp/`: the `battleship-mcp` MCP server, in the `battleship_mcp` library (no sockets; tests drive it with a `LocalSession`) plus `main.cpp` (stdio loop, real `RemoteSession`).
+  - `McpServer`: JSON-RPC 2.0, one message per line.
+  - `GameTools`: the five tools.
+  - `TextView`: one-character-per-cell text boards for the model.
 - `src/render/`: `Screen` (ANSI output), `Views` (`drawBoard`, `drawTrackingGrid`), `Layout.h` (`Layout::forBoard(rows, cols)` works out every screen position).
 - `src/app/`:
   - in `battleship_core`: `Options` (command-line parsing), `Command` (parsing a prompt line), `Session.h` (the interface between the UI and a match) and `LocalSession` (a match against the AI in this process: owns the RNG, the `Match`, both `TrackingGrid`s and the AI)
@@ -87,6 +91,16 @@ New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal or
     - Callbacks never call a socket while holding the lock. `started_` and `RemoteSession::overflowed_` are atomic.
   - A disconnect or `bye` becomes `OpponentLeft`, which ends the game with no winner.
   - **Limitation:** `Game` blocks on stdin during your turn, so a vanished opponent is noticed only after your next input.
+- **MCP server (`battleship-mcp`):** Claude Code (or any MCP client) is the guest in a game a human hosts. `GameTools` wraps a `Session` made by an injected factory: `RemoteSession` in `main.cpp`, `LocalSession` in tests.
+  - **Two protocol eras** (`McpServer`):
+    - modern 2026-07-28 requests carry `io.modelcontextprotocol/protocolVersion` and `clientCapabilities` in `params._meta` (missing gives `-32602`, an unknown version gives `-32022` with `data.supported`); `server/discover` is implemented
+    - legacy clients send `initialize` first (2025-11-25 back to 2024-11-05), after which requests without `_meta` are accepted
+    - every result has `resultType: "complete"` and `_meta` serverInfo; notifications are never answered
+  - **Stateless protocol, so explicit handles:** `join_game` returns a `game_id` that every other tool takes, never relying on the connection. Up to `kMaxGames` games at once.
+  - **Waiting:** `fire` waits up to 10 s for the host's verdict. `wait_for_turn` waits up to `timeout_seconds` (default 120, max 600), then says "Still waiting…" so the model calls again. Claude Code's tool timeout is long (about 28 h), but its stdio idle timeout is 30 min. Both use `Session::waitForEventFor`.
+  - **Errors:** bad arguments and game errors come back as `isError: true` results the model can act on. Only an unknown tool or a malformed `tools/call` is a protocol error.
+  - **stdout carries only MCP messages:** nothing else may print to stdout in `battleship-mcp`. IXWebSocket prints only from its server code, which the guest doesn't use.
+  - **Testing by hand:** host in tmux, then pipe JSON-RPC lines into `./build/battleship-mcp` (with `_meta` as above) and type the host's moves with `tmux send-keys -l`.
 - **Network security:** treat everything from the other side as hostile.
   - **Strings:** `Protocol::decode` runs every string field through `safeText` (`net/SafeText.h`), which drops control characters, C1, bidi overrides and invalid UTF-8, and caps length at `kMaxNetworkName`/`kMaxNetworkMessage`. Decode errors are cleaned too, because they can quote input. Any new string field or error text from the network must go through it. `--name` is rejected unless it's already clean.
   - **Who joins:** `HostSession` accepts only connections to `/<joinCode>` (8 characters from `std::random_device`, never from the seeded generator) whose `Origin` isn't `http(s)://`, at most `kMaxCandidates` at once.

@@ -344,3 +344,18 @@ void HostSession::refuseOtherCandidates() {
     for (const std::string &id : others)
         refuse(id, "this game is full");
 }
+
+std::optional<SessionEvent> HostSession::waitForEventFor(std::chrono::milliseconds timeout) {
+    auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (true) {
+        if (std::optional<SessionEvent> event = pollEvent())
+            return event;
+        if (over())
+            return std::nullopt;    // nothing more will come
+        auto left = deadline - std::chrono::steady_clock::now();
+        if (left <= std::chrono::steady_clock::duration::zero())
+            return std::nullopt;
+        if (std::optional<Inbound> inbound = inbound_.popFor(left))
+            handle(*inbound);
+    }
+}
