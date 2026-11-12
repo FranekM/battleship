@@ -23,8 +23,11 @@ The first configure downloads the libraries the game uses ([IXWebSocket](https:/
 The unit tests use [Catch2](https://github.com/catchorg/Catch2), which CMake downloads the first time you configure. Add `-DBATTLESHIP_BUILD_TESTS=OFF` to the first `cmake` command to build without them.
 
 ```sh
-ctest --test-dir build
+ctest --test-dir build              # everything
+ctest --test-dir build -L net       # one module: game, ai, io, app or net
 ```
+
+The tests mirror the source folders (`tests/game/` tests `src/game/`, and so on), with one test program per module.
 
 ## Run
 
@@ -117,7 +120,7 @@ src/io/       loading and saving fleet files (kept for manual placement, not use
 src/render/   terminal drawing: Screen, Views, Layout
 src/net/      online play: Protocol (JSON messages), SafeText, HostSession, RemoteSession
 src/app/      Game (terminal UI), Session + LocalSession (a match vs the AI), Command, Options
-tests/        unit tests (Catch2)
+tests/        unit tests (Catch2), one folder per module, shared helpers in tests/support/
 ```
 
 ## License

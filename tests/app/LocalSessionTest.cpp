@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "app/LocalSession.h"
+#include "support/TestSupport.h"
 
 using Kind = SessionEvent::Kind;
 
@@ -14,15 +15,6 @@ LocalSession makeSession(unsigned seed, Difficulty ai = Difficulty::Normal) {
     options.seed = seed;
     options.ai = ai;
     return LocalSession(options, std::chrono::milliseconds(0));
-}
-
-// The next untried cell of the opponent's grid, row by row.
-Cell nextUntried(const TrackingGrid &grid) {
-    for (int y = 1; y <= grid.rows(); ++y)
-        for (int x = 1; x <= grid.cols(); ++x)
-            if (!grid.tried({x, y}))
-                return {x, y};
-    throw std::logic_error("grid is full");
 }
 
 }  // namespace
@@ -78,7 +70,7 @@ TEST_CASE("a full game through the session ends with GameOver and reveals the bo
 
         while (!session.over()) {
             if (session.myTurn())
-                session.fire(nextUntried(session.opponentGrid()));
+                session.fire(test::firstUntried(session.opponentGrid()));
             else
                 if (session.waitForEvent().kind == Kind::GameOver) ++gameOverEvents;
             while (std::optional<SessionEvent> event = session.pollEvent())

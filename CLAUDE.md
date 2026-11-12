@@ -21,16 +21,32 @@ cmake -B build && cmake --build build
 ./build/battleship [ROWS COLS] [--boats N] [--subs N] [--cruisers N] [--carriers N] [--ai easy|normal|hard] [--seed N]
 ./build/battleship [ROWS COLS] [fleet options] [--seed N] --host [--port N] [--bind ADDR] [--name NAME]
 ./build/battleship --join ws://HOST:PORT/JOINCODE [--name NAME]
-ctest --test-dir build                       # all unit tests (a few seconds; the AI benchmark plays 600 games,
-                                             # the network tests use random localhost ports, 60 s timeout each)
-./build/tests/battleship_tests "<test name>" # one Catch2 test case
+ctest --test-dir build                       # all tests (a few seconds; the AI benchmark plays 600 games)
+ctest --test-dir build -L game               # one module: game, ai, io, app or net
+./build/tests/game/battleship_game_tests "<test name>"   # one Catch2 test case
 ```
 
 `--seed N` makes ship placement and the AI's shots reproducible (never the host's join code), which is useful when driving the game in tmux to check the screen. The AI pauses 0.7 s before each shot only when stdin is a terminal, so piped input (`printf 'A1\nA2\n/exit\n' | ./build/battleship`) runs at full speed. Bad arguments print usage to stderr and exit 2; a fleet that doesn't fit exits 1. Both happen before the screen is touched, as do network start-up errors (port in use, nobody hosting, refused, `wss://` without TLS), which also exit 1.
 
-To try online play by hand, run host and guest in two tmux sessions on localhost (`--host --port 7790`, then `--join ws://127.0.0.1:7790/<code>` with the join code the host prints). `NetworkSessionTest` has `RawClient` and `FakeHost` helpers for playing a hostile guest or host. When scripting tmux, send cells with `tmux send-keys -l` (literal): without `-l`, `F1`–`F10` are sent as function keys.
+To try online play by hand, run host and guest in two tmux sessions on localhost (`--host --port 7790`, then `--join ws://127.0.0.1:7790/<code>` with the join code the host prints). `tests/support/NetTestSupport.h` has `RawClient` and `FakeHost` for playing a hostile guest or host. When scripting tmux, send cells with `tmux send-keys -l` (literal): without `-l`, `F1`–`F10` are sent as function keys.
 
-New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal or socket code goes in the `battleship_core` library (game rules, AI, io, protocol, option and command parsing, `LocalSession`), code that uses IXWebSocket in `battleship_net`, terminal and app code in the `battleship` executable, and tests in `tests/CMakeLists.txt`. Includes are rooted at `src/`, for example `#include "game/Board.h"`. Warnings are `-Wall -Wextra -Wpedantic`, and the build is warning-free.
+New `.cpp` files must be added to `CMakeLists.txt`: anything without terminal or socket code goes in the `battleship_core` library (game rules, AI, io, protocol, option and command parsing, `LocalSession`), code that uses IXWebSocket in `battleship_net`, terminal and app code in the `battleship` executable, and tests as described below. Includes are rooted at `src/`, for example `#include "game/Board.h"`. Warnings are `-Wall -Wextra -Wpedantic`, and the build is warning-free.
+
+## Tests
+
+`tests/` mirrors `src/`: a test for `src/<module>/Foo` is `tests/<module>/FooTest.cpp`, listed in `tests/<module>/CMakeLists.txt`.
+- **One executable per module:** `battleship_<module>_tests`, created by `battleship_add_tests()` in `tests/CMakeLists.txt`.
+  - Each links only what its module needs: `game`, `ai`, `io` and `app` link `battleship_core` only, so a test that drags in network code won't link.
+  - `net` links `battleship_net`, IXWebSocket and `net_test_support`, and has a 60 s timeout per test.
+  - Test cases get the module as their ctest label.
+- **Shared helpers live in `tests/support/`:**
+  - `TestSupport.h` (header-only): `test::firstUntried`, and `test::outcomeOfShot`, the outcome a `Match` would report.
+  - `NetTestSupport.{h,cpp}`: `startHost`, `joinHost`, `connectPair`, `RawClient`, `FakeHost`, `kWelcome`, `hostShot`.
+  - Helpers used by one file only stay in that file's anonymous namespace.
+- **Network tests:**
+  - `NetworkGameTest`: normal play and disconnects
+  - `HostSessionTest`: who may join, and misbehaving guests
+  - `RemoteSessionTest`: a hostile host
 
 ## Layout and dependency rule
 

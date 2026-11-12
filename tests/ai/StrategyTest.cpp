@@ -8,21 +8,11 @@
 #include "ai/ShotStrategy.h"
 #include "game/Fleet.h"
 #include "game/TrackingGrid.h"
+#include "support/TestSupport.h"
 
 namespace {
 
 constexpr Difficulty kAllLevels[] = {Difficulty::Easy, Difficulty::Normal, Difficulty::Hard};
-
-// The outcome a Match would report for a shot at this board.
-ShotOutcome fireAt(Board &target, Cell cell) {
-    ShotOutcome outcome;
-    outcome.cell = cell;
-    outcome.result = target.fire(cell);
-    if (const Ship *ship = target.shipAt(cell); ship && target.isSunk(*ship))
-        outcome.sunk = *ship;
-    outcome.gameOver = target.allSunk();
-    return outcome;
-}
 
 // Lets a strategy fire at a randomly placed fleet until it is sunk. Fails the test
 // if the strategy ever repeats a cell or fires off the board. Returns the shot count.
@@ -42,7 +32,7 @@ int shotsToSinkFleet(Difficulty difficulty, unsigned seed, int rows = 10, int co
         REQUIRE(grid.contains(cell));
         REQUIRE(fired.insert({cell.x, cell.y}).second);   // never the same cell twice
 
-        ShotOutcome outcome = fireAt(target, cell);
+        ShotOutcome outcome = test::outcomeOfShot(target, cell);
         grid.record(outcome);
         ++shots;
         if (outcome.gameOver)
