@@ -150,4 +150,4 @@ tests/        unit tests (Catch2), one folder per module, shared helpers in test
 
 ## License
 
-MIT with an added restriction on AI training. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
